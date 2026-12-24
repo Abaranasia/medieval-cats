@@ -11,3 +11,9 @@ func _process(delta: float) -> void:
 		return
 	var weight: float = 1.0 - exp(-follow_speed * delta)
 	global_position = global_position.lerp(target.global_position, weight)
+
+
+## Binds a new target at runtime: snaps to it, then smooths as usual.
+func follow(new_target: Node3D) -> void:
+	target = new_target
+	global_position = new_target.global_position

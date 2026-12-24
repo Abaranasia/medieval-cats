@@ -1,0 +1,44 @@
+schema: spec-driven
+context: |
+  Project: medieval-cats (Medieval Cats) - 3D isometric dark-fantasy dungeon crawler with cats.
+  Stack: Godot 4.8 (Forward Plus, Jolt Physics, d3d12 on Windows), GDScript. No C#, no addons.
+  Layout: scripts/ (camera_rig.gd, player/cat.gd, player/cat_visuals.gd), scenes/ (levels/test_arena.tscn main, player/cat.tscn), assets/.
+  Input actions: move_up/down/left/right (WASD). Formatting: .editorconfig. Branch: feat/multiplayer-foundation.
+  Tooling: Godot MCP tools (mcp__godot__*) available; no godot binary on PATH.
+  Delivery: single-pr-default, review budget 800 lines. Mode: interactive. Store: hybrid.
+
+strict_tdd: false
+strict_tdd_note: >
+  Project config requests Strict TDD, but no test runner (GUT / gdUnit4) and no godot
+  binary are present, so it cannot be enforced yet. Flip to true once a runner is installed.
+
+testing:
+  runner: null
+  framework: null
+  command: null
+  layers:
+    unit: false
+    integration: false
+    e2e: false
+  coverage: false
+  quality:
+    linter: false      # gdtoolkit (gdlint) not installed
+    type_checker: false # GDScript static typing is engine-side only
+    formatter: false   # gdformat not installed
+  recommended: "GUT or gdUnit4 (addons/), run headless via `godot --headless -s ...`"
+
+delivery:
+  strategy: single-pr-default
+  review_budget_lines: 800
+
+rules:
+  proposal: {}
+  specs: {}
+  design: {}
+  tasks:
+    - Include review workload forecast against the 800-line budget.
+  apply:
+    - Do not claim TDD was followed while no test runner exists; verify via Godot MCP run/inspect instead.
+  verify:
+    - Without a runner, verify by running the scene via Godot MCP and checking for script errors.
+  archive: {}
