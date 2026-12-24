@@ -26,6 +26,7 @@ func _spawn_cat(data: Variant) -> Node:
 	var cat := CAT_SCENE.instantiate() as Cat
 	cat.name = str(peer_id)
 	cat.position = info["position"]
+	cat.color_index = info["color_index"]
 	cat.set_multiplayer_authority(peer_id, true)
 	return cat
 
@@ -35,7 +36,11 @@ func _on_all_players_ready() -> void:
 		return
 	var ids := NetworkManager.get_player_ids()
 	for index in ids.size():
-		spawn({"peer_id": ids[index], "position": _spawn_position(index)})
+		spawn({
+			"peer_id": ids[index],
+			"position": _spawn_position(index),
+			"color_index": index,
+		})
 
 
 func _spawn_position(index: int) -> Vector3:

@@ -7,6 +7,20 @@ extends CharacterBody3D
 const SNAP_DISTANCE := 3.0
 const REMOTE_SMOOTHING := 15.0
 
+## Muted fur colors, one per player slot (MAX_PLAYERS = 6); indices wrap with modulo.
+const FUR_PALETTE: Array[Color] = [
+	Color(0.55, 0.30, 0.12), # rust ginger
+	Color(0.30, 0.32, 0.36), # slate gray
+	Color(0.62, 0.55, 0.42), # ash tan
+	Color(0.14, 0.13, 0.15), # soot black
+	Color(0.45, 0.20, 0.20), # dried blood
+	Color(0.25, 0.36, 0.28), # moss green
+]
+const FUR_ROUGHNESS := 0.9
+
+## Set by the spawn function before the cat enters the tree; identical on every peer.
+var color_index: int = 0
+
 @export var move_speed: float = 5.0
 @export var acceleration: float = 30.0
 @export var turn_speed: float = 12.0
@@ -25,6 +39,17 @@ func _ready() -> void:
 	_is_owner = is_multiplayer_authority()
 	sync_position = position
 	sync_yaw = rotation.y
+	_apply_fur_color()
+
+
+## The scene's fur material is a shared sub-resource, so each cat gets its own
+## material via material_override to keep colors from bleeding across cats.
+func _apply_fur_color() -> void:
+	var fur := StandardMaterial3D.new()
+	fur.albedo_color = FUR_PALETTE[posmod(color_index, FUR_PALETTE.size())]
+	fur.roughness = FUR_ROUGHNESS
+	for node in find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).material_override = fur
 
 
 func _physics_process(delta: float) -> void:
