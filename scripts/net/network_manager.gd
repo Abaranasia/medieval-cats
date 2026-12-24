@@ -7,6 +7,9 @@ const MAX_PLAYERS := 6 ## Includes the host.
 const CONNECT_TIMEOUT := 8.0 ## Covers admission too.
 ## Extra ENet slots so surplus peers can be told why they are rejected.
 const EXTRA_SLOTS := 4
+## After the game starts, peers that have not reported their level ready by then are kicked.
+const READY_TIMEOUT_SECONDS := 20.0
+
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const ARENA_SCENE := "res://scenes/levels/test_arena.tscn"
 
@@ -28,6 +31,7 @@ var _registry: Dictionary = {} ## peer_id -> true, admitted peers.
 var _pending: Dictionary = {} ## peer_id -> true, authenticated but not yet connected (server only).
 var _ready_peers: Dictionary = {} ## peer_id -> true, peers that finished loading the arena (server only).
 var _barrier_fired: bool = false
+var _ready_generation: int = 0 ## Bumped on game start, barrier completion and reset; invalidates stale ready timers.
 var _rejection_message: String = ""
 var _message: String = ""
 var _timeout_timer: Timer
@@ -254,7 +258,25 @@ func _load_game() -> void:
 	state = State.IN_GAME
 	_ready_peers.clear()
 	_barrier_fired = false
+	_ready_generation += 1
+	if multiplayer.is_server():
+		get_tree().create_timer(READY_TIMEOUT_SECONDS).timeout.connect(_on_ready_timeout.bind(_ready_generation))
 	get_tree().change_scene_to_file.call_deferred(ARENA_SCENE)
+
+
+## Server only. Kicks peers that never reported ready; the disconnect re-runs the barrier.
+func _on_ready_timeout(generation: int) -> void:
+	if generation != _ready_generation or state != State.IN_GAME or _barrier_fired:
+		return
+	var timed_out: Array[int] = []
+	for id: int in _registry.keys():
+		if id != 1 and not _ready_peers.has(id):
+			timed_out.append(id)
+	if timed_out.is_empty():
+		return
+	print("[net] ready timeout, kicking peers: ", timed_out)
+	for id: int in timed_out:
+		multiplayer.multiplayer_peer.disconnect_peer(id)
 
 
 @rpc("any_peer", "reliable")
@@ -277,6 +299,7 @@ func _check_barrier() -> void:
 		if not _ready_peers.has(id):
 			return
 	_barrier_fired = true
+	_ready_generation += 1 # Cancels the pending ready timer.
 	all_players_ready.emit()
 
 
@@ -317,4 +340,5 @@ func _reset_session() -> void:
 	_pending.clear()
 	_ready_peers.clear()
 	_barrier_fired = false
+	_ready_generation += 1
 	state = State.OFFLINE
