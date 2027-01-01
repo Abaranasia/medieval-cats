@@ -20,13 +20,13 @@ A living cat MUST swing in its facing direction on `attack`, at most once per co
 - THEN no swing or damage occurs
 
 ### Requirement: Hit validation
-The attacker's client MUST detect hits. The server MUST accept a hit only if the sender owns a living attacker, the target is a living enemy, it is within range plus tolerance, and the swing respects the cooldown. The server MUST NOT re-check the arc.
+The attacker's client MUST detect hits. The server MUST accept a hit only if the sender owns a living attacker, the target is a living enemy, it is within range plus tolerance, and the swing respects the cooldown. The server MUST accept a swing arriving up to 0.15 s early (configurable tolerance) to absorb jitter, while the average rate stays capped at one per cooldown. The server MUST NOT re-check the arc.
 
 | Case | Result |
 |---|---|
 | Valid hit, attacker-visible but off-arc on server | Accepted |
 | Out of range, dead attacker or target, non-enemy target | Rejected |
-| New swing before cooldown, or same enemy twice in one swing | Rejected |
+| New swing earlier than the cooldown minus the 0.15 s tolerance, or same enemy twice in one swing | Rejected |
 
 #### Scenario: Server rejects
 - GIVEN any rejected case above

@@ -3,10 +3,6 @@ extends CharacterBody3D
 ## Gray-box cat controller: camera-relative WASD movement on an isometric view.
 ## The owning peer simulates the cat; remote copies smooth toward the synced fields.
 
-## Remote copies snap instead of smoothing beyond this distance (meters).
-const SNAP_DISTANCE := 3.0
-const REMOTE_SMOOTHING := 15.0
-
 ## Muted fur colors, one per player slot (MAX_PLAYERS = 6); indices wrap with modulo.
 const FUR_PALETTE: Array[Color] = [
 	Color(0.55, 0.30, 0.12), # rust ginger
@@ -56,7 +52,7 @@ func _physics_process(delta: float) -> void:
 	if _is_owner:
 		_simulate_owner(delta)
 	else:
-		_smooth_remote(delta)
+		RemoteSmoothing.apply(self, sync_position, sync_yaw, delta)
 
 
 func _simulate_owner(delta: float) -> void:
@@ -80,13 +76,3 @@ func _simulate_owner(delta: float) -> void:
 
 	sync_position = position
 	sync_yaw = rotation.y
-
-
-func _smooth_remote(delta: float) -> void:
-	if position.distance_to(sync_position) > SNAP_DISTANCE:
-		position = sync_position
-		rotation.y = sync_yaw
-		return
-	var weight: float = 1.0 - exp(-REMOTE_SMOOTHING * delta)
-	position = position.lerp(sync_position, weight)
-	rotation.y = lerp_angle(rotation.y, sync_yaw, weight)
