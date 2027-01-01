@@ -46,13 +46,13 @@ Chain strategy: pending
 - [x] 3.2 (written, not loaded) Create `scripts/ui/main_menu.gd`: wire signals, rebuild list from `get_player_ids()` on every event, Start host-only and disabled while admissions pending, show `take_message()`.
 
 ## Phase 4: Manual verification (Godot MCP + local instances)
-- [ ] V0 Load: menu and arena load, zero errors/warnings (Launch, Load check).
-- [ ] V1 Standalone arena: one controllable cat, camera follows.
-- [ ] V2 Session, 2 instances: host, join, port in use, bad IP/port, unreachable timeout, solo start (Host*, Join*, Host starts alone).
-- [ ] V3 Limits, 7 instances: 6 join, 7th sees "full"; late join sees "started"; client cannot start; no return to lobby (Player cap, Lobby-only joining, Game in progress).
-- [ ] V4 Replication, 3 instances: cats per peer, own input/camera only, smooth motion, idle return (One cat, Owner authority, Movement sync, Camera).
-- [ ] V5 Disconnects, 3 instances: client quit in lobby/game/loading, host quit in lobby/game, rejoin without restart (Client/Host disconnect, Despawn, Host loss).
-- [ ] V6 Two machines over LAN/VPN, firewall prompt (Direct connection only).
+- [x] V0 Load: menu and arena load, zero errors/warnings (Launch, Load check).
+- [x] V1 Standalone arena: one controllable cat, camera follows.
+- [x] V2 Session, 2 instances: host, join, port in use, bad IP/port, unreachable timeout, solo start (Host*, Join*, Host starts alone).
+- [x] V3 Limits, 7 instances: 6 join, 7th sees "full"; late join sees "started"; client cannot start; no return to lobby (Player cap, Lobby-only joining, Game in progress).
+- [x] V4 Replication, 3 instances: cats per peer, own input/camera only, smooth motion, idle return (One cat, Owner authority, Movement sync, Camera).
+- [x] V5 Disconnects, 3 instances: client quit in lobby/game/loading, host quit in lobby/game, rejoin without restart (Client/Host disconnect, Despawn, Host loss).
+- [x] V6 Two machines over LAN/VPN, firewall prompt (Direct connection only).
 
 ## Phase 5: Cleanup
-- [ ] 5.1 README with VPN/firewall setup WRITTEN (README.md, new); PENDING: commit `cat_visuals.gd` separately (no commits made by apply).
+- [x] 5.1 README with VPN/firewall setup (README.md); `cat_visuals.gd` committed in b56038f.
