@@ -22,10 +22,16 @@ extends Node3D
 @export var idle_tail_frequency: float = 0.5
 ## How quickly the walk intensity eases toward its target (higher = snappier).
 @export var blend_speed: float = 10.0
+## Sword swing duration in seconds.
+@export var swing_duration: float = 0.25
+## Sword arm pitch at the start and end of a swing, in degrees (negative is forward).
+@export var swing_from_degrees: float = -160.0
+@export var swing_to_degrees: float = -20.0
 
 var _phase: float = 0.0
 var _idle_time: float = 0.0
 var _intensity: float = 0.0
+var _swing_left: float = 0.0
 
 @onready var _body: CharacterBody3D = get_parent() as CharacterBody3D
 @onready var _hip_left: Node3D = $HipLeft
@@ -33,6 +39,14 @@ var _intensity: float = 0.0
 @onready var _shoulder_left: Node3D = $ShoulderLeft
 @onready var _shoulder_right: Node3D = $ShoulderRight
 @onready var _tail_pivot: Node3D = $TailPivot
+
+
+func play_swing() -> void:
+	_swing_left = swing_duration
+
+
+func is_swinging() -> bool:
+	return _swing_left > 0.0
 
 
 func _process(delta: float) -> void:
@@ -50,6 +64,12 @@ func _process(delta: float) -> void:
 	# Each arm swings opposite to the leg on the same side.
 	_shoulder_left.rotation.x = -deg_to_rad(arm_swing_degrees) * swing
 	_shoulder_right.rotation.x = deg_to_rad(arm_swing_degrees) * swing
+
+	# The swing overrides the sword arm's walk rotation while it lasts.
+	if is_swinging():
+		var progress: float = 1.0 - _swing_left / swing_duration
+		_shoulder_right.rotation.x = deg_to_rad(lerpf(swing_from_degrees, swing_to_degrees, progress))
+		_swing_left -= delta
 
 	# Two bobs per stride (one per footfall).
 	position.y = absf(sin(_phase)) * bob_height * _intensity

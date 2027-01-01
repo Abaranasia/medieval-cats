@@ -23,18 +23,37 @@ var color_index: int = 0
 ## Yaw of the isometric camera in degrees; movement input is rotated by it.
 @export var camera_yaw_degrees: float = 45.0
 
+@export_group("Combat")
+@export var attack_damage: int = 25
+@export var attack_reach: float = 1.8
+## Half of the swing arc, checked on the attacker's peer only.
+@export var attack_half_angle_degrees: float = 60.0
+@export var attack_cooldown: float = 0.4
+## How early the server accepts a swing, to absorb network jitter (seconds).
+@export var cooldown_tolerance: float = 0.15
+## Extra reach the server grants for latency (meters).
+@export var range_tolerance: float = 1.5
+
 ## Replicated by the MultiplayerSynchronizer (owner writes, remotes read).
 var sync_position: Vector3 = Vector3.ZERO
 var sync_yaw: float = 0.0
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _is_owner: bool = true
+## Separate instances: on the host the owner and the server checks run on the same node.
+var _swing_cooldown := SwingCooldown.new()
+var _server_cooldown := SwingCooldown.new()
+
+@onready var _visuals: CatVisuals = $Visual
 
 
 func _ready() -> void:
 	_is_owner = is_multiplayer_authority()
 	sync_position = position
 	sync_yaw = rotation.y
+	add_to_group("cats")
+	_swing_cooldown.duration = attack_cooldown
+	_server_cooldown.duration = attack_cooldown
 	_apply_fur_color()
 
 
@@ -45,7 +64,8 @@ func _apply_fur_color() -> void:
 	fur.albedo_color = FUR_PALETTE[posmod(color_index, FUR_PALETTE.size())]
 	fur.roughness = FUR_ROUGHNESS
 	for node in find_children("*", "MeshInstance3D", true, false):
-		(node as MeshInstance3D).material_override = fur
+		if not node.is_in_group("no_fur"):
+			(node as MeshInstance3D).material_override = fur
 
 
 func _physics_process(delta: float) -> void:
@@ -53,6 +73,48 @@ func _physics_process(delta: float) -> void:
 		_simulate_owner(delta)
 	else:
 		RemoteSmoothing.apply(self, sync_position, sync_yaw, delta)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _is_owner and event.is_action_pressed("attack"):
+		try_attack()
+
+
+## Owner only: swings if off cooldown and reports the enemies this peer sees in the arc.
+func try_attack() -> void:
+	if not _swing_cooldown.try_use(_now()):
+		return
+	var half_angle := deg_to_rad(attack_half_angle_degrees)
+	var target_ids := PackedInt32Array()
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if CombatRules.is_in_arc(position, rotation.y, enemy.position, attack_reach, half_angle):
+			target_ids.append(enemy.enemy_id)
+	_swing.rpc(target_ids)
+
+
+@rpc("authority", "call_local", "reliable")
+func _swing(target_ids: PackedInt32Array) -> void:
+	_visuals.play_swing()
+	if multiplayer.is_server():
+		_resolve_hits(target_ids)
+
+
+## Server only. Walks the living enemies, so repeated ids cannot stack damage.
+## The arc is not re-checked, and sync_position is owner-written (trusted).
+func _resolve_hits(target_ids: PackedInt32Array) -> void:
+	if not _server_cooldown.try_use(_now(), cooldown_tolerance):
+		return
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy.enemy_id not in target_ids:
+			continue
+		if CombatRules.is_in_reach(sync_position, enemy.position, attack_reach + range_tolerance):
+			enemy.health.take_damage(attack_damage)
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 func _simulate_owner(delta: float) -> void:

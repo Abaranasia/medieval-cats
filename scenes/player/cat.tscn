@@ -42,6 +42,14 @@ material = SubResource("fur")
 radius = 0.06
 height = 0.5
 
+[sub_resource type="StandardMaterial3D" id="steel"]
+albedo_color = Color(0.7, 0.72, 0.76, 1)
+metallic = 0.8
+roughness = 0.35
+
+[sub_resource type="BoxMesh" id="sword_mesh"]
+size = Vector3(0.05, 0.09, 0.75)
+
 [sub_resource type="SceneReplicationConfig" id="sync_config"]
 properties/0/path = NodePath(".:sync_position")
 properties/0/spawn = false
@@ -54,6 +62,8 @@ properties/2/spawn = false
 properties/2/replication_mode = 1
 
 [node name="Cat" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 3
 script = ExtResource("1_cat")
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
@@ -117,3 +127,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.28, 1.0, 0)
 [node name="ArmRight" type="MeshInstance3D" parent="Visual/ShoulderRight"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("arm_mesh")
+
+[node name="Sword" type="MeshInstance3D" parent="Visual/ShoulderRight" groups=["no_fur"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0.36)
+material_override = SubResource("steel")
+mesh = SubResource("sword_mesh")
