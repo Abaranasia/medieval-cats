@@ -21,3 +21,19 @@ enter the host's VPN IP address.
 The host must allow incoming UDP traffic on the chosen port (default `7777`). On Windows,
 allow Godot (or the exported game) through the firewall when the prompt appears, or add an
 inbound UDP rule for the port.
+
+## Tests
+
+Unit tests live in `test/unit/` and use [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT),
+vendored in `addons/gut/`. Run them from a Bash shell (Git Bash on Windows):
+
+```bash
+GODOT="<path to the Godot 4.8 console executable>" bash tools/run_tests.sh
+```
+
+`GODOT` defaults to `godot`. The script imports the project first, then exits nonzero on
+failed tests, parse errors, ignored test scripts or when no test ran. `TEST_TIMEOUT`
+(seconds, default `300`) bounds the test run where the `timeout` command exists.
+
+Godot 4.8 adds settings to some `addons/gut/**/*.import` files on import. Do not include
+those edits in unrelated commits; `git restore addons/gut` discards them.
