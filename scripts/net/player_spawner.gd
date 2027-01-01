@@ -4,7 +4,7 @@ extends MultiplayerSpawner
 
 const CAT_SCENE := preload("res://scenes/player/cat.tscn")
 
-## Markers whose children are the spawn positions; chosen by sorted peer-id index.
+## Parent of the spawn markers; one is chosen by sorted peer-id index.
 @export var spawn_points: Node3D
 @export var camera_rig: CameraRig
 
@@ -12,8 +12,15 @@ const CAT_SCENE := preload("res://scenes/player/cat.tscn")
 func _ready() -> void:
 	# Must be set on every peer before reporting ready, or spawn packets fail.
 	spawn_function = _spawn_cat
+	# A level with broken wiring still runs, so say what is missing.
+	if spawn_points == null or spawn_points.get_child_count() == 0:
+		push_error("PlayerSpawner: spawn_points is unset or empty; cats will spawn at the origin.")
+	if camera_rig == null:
+		push_error("PlayerSpawner: camera_rig is unset; the camera will not follow the local cat.")
 	var players := get_node_or_null(spawn_path)
-	if players != null:
+	if players == null:
+		push_error("PlayerSpawner: spawn_path does not point to a node.")
+	else:
 		players.child_entered_tree.connect(_on_player_entered)
 	NetworkManager.all_players_ready.connect(_on_all_players_ready)
 	NetworkManager.player_disconnected.connect(_on_player_disconnected)
