@@ -4,3 +4,6 @@
 
 # Tooling state
 .atl/
+
+# Exported builds
+Build/

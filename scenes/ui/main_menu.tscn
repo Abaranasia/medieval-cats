@@ -1,0 +1,90 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Menu" type="VBoxContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Center/Menu"]
+layout_mode = 2
+text = "Medieval Cats"
+horizontal_alignment = 1
+
+[node name="HostButton" type="Button" parent="Center/Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Host"
+
+[node name="AddressEdit" type="LineEdit" parent="Center/Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "127.0.0.1"
+placeholder_text = "IP address or hostname"
+
+[node name="PortEdit" type="LineEdit" parent="Center/Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "7777"
+placeholder_text = "Port"
+
+[node name="JoinButton" type="Button" parent="Center/Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Join"
+
+[node name="MessageLabel" type="Label" parent="Center/Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Lobby" type="VBoxContainer" parent="Center"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+
+[node name="LobbyTitle" type="Label" parent="Center/Lobby"]
+layout_mode = 2
+text = "Lobby"
+horizontal_alignment = 1
+
+[node name="PlayerList" type="ItemList" parent="Center/Lobby"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+
+[node name="StartButton" type="Button" parent="Center/Lobby"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Start"
+
+[node name="WaitingLabel" type="Label" parent="Center/Lobby"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Waiting for the host to start..."
+horizontal_alignment = 1
+
+[node name="LeaveButton" type="Button" parent="Center/Lobby"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Leave"
