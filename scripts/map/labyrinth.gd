@@ -6,17 +6,23 @@ extends Node3D
 @export var standalone_seed: int = 1
 
 var layout: MapLayout
+## The seed the map was built from.
+var map_seed: int
 
 
 ## Runs before any child is ready, so the spawners find their markers already there.
 func _enter_tree() -> void:
 	if layout != null:
 		return
-	layout = MapGenerator.generate(standalone_seed)
+	var offline := NetworkManager.state == NetworkManager.State.OFFLINE
+	map_seed = standalone_seed if offline else NetworkManager.map_seed
+	layout = MapGenerator.generate(map_seed)
 	MapBuilder.build(layout, $Geometry, $SpawnPoints, $EnemySpawnPoints)
+	if multiplayer.is_server():
+		($EnemySpawner as EnemySpawner).navigator = MapNavigator.new(layout)
 	print("[map] ", describe())
 
 
 ## Two windows on the same map report the same line.
 func describe() -> String:
-	return "seed %d, checksum %d" % [standalone_seed, hash(layout.tiles)]
+	return "seed %d, checksum %d" % [map_seed, hash(layout.tiles)]

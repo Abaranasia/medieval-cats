@@ -20,6 +20,8 @@ const WINDUP_COLOR := Color(1.0, 0.65, 0.1)
 
 ## Set by the spawn function; identical on every peer and never reused.
 var enemy_id: int = 0
+## Server only. Null: chase in a straight line.
+var navigator: MapNavigator
 
 ## Replicated by the MultiplayerSynchronizer (server writes, clients read).
 var sync_position: Vector3 = Vector3.ZERO
@@ -86,6 +88,9 @@ func _simulate(delta: float) -> void:
 		var facing := Vector3(offset.x, 0.0, offset.y).normalized()
 		distance = offset.length()
 		if _brain.wants_to_move(distance):
+			if navigator != null:
+				var step := CombatRules.flat_offset(position, navigator.next_waypoint(position, target.sync_position))
+				facing = Vector3(step.x, 0.0, step.y).normalized()
 			direction = facing
 		rotation.y = lerp_angle(rotation.y, atan2(facing.x, facing.z), turn_speed * delta)
 

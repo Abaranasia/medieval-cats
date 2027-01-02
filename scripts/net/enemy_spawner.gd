@@ -10,6 +10,9 @@ const ENEMY_SCENE := preload("res://scenes/enemy/enemy.tscn")
 @export var respawn_delay: float = 10.0
 @export var enemy_health: int = 75
 
+## Set by the level on the server; handed to every enemy.
+var navigator: MapNavigator
+
 ## A replacement gets a new id, so a late hit on the dead enemy misses it.
 var _next_id: int = 0
 
@@ -25,6 +28,7 @@ func _spawn_enemy(data: Variant) -> Node:
 	var info: Dictionary = data
 	var enemy := ENEMY_SCENE.instantiate() as Enemy
 	enemy.enemy_id = info["enemy_id"]
+	enemy.navigator = navigator
 	enemy.name = "Enemy%d" % enemy.enemy_id
 	enemy.position = info["position"]
 	(enemy.get_node("Health") as Health).setup(info["max_health"])

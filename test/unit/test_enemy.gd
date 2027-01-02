@@ -190,3 +190,55 @@ func test_damage_flash_returns_to_the_windup_tint() -> void:
 	await wait_seconds(0.4)
 
 	assert_eq(_tint(enemy), Enemy.WINDUP_COLOR)
+
+
+## A cup of real walls, open away from the cat standing below it.
+func _u_wall() -> MapLayout:
+	var rows: Array[String] = ["#######", "#.....#", "#.#.#.#", "#.###.#", "#.....#", "#######"]
+	var layout := MapLayout.new(Vector2i(rows[0].length(), rows.size()))
+	for y in rows.size():
+		for x in rows[y].length():
+			layout.tiles[y * layout.size.x + x] = int(rows[y][x] == ".")
+	var holders: Array[Node3D] = []
+	for i in 3:
+		holders.append(add_child_autofree(Node3D.new()))
+	MapBuilder.build(layout, holders[0], holders[1], holders[2])
+	return layout
+
+
+## An enemy inside the cup and a cat behind its base.
+func _chase_in_u_wall(with_navigator: bool) -> Array:
+	var layout := _u_wall()
+	var cat := _cat(layout.cell_to_world(Vector2i(3, 4)))
+	var enemy: Enemy = ENEMY_SCENE.instantiate()
+	(enemy.get_node("Health") as Health).setup(75)
+	enemy.position = layout.cell_to_world(Vector2i(3, 2))
+	if with_navigator:
+		enemy.navigator = MapNavigator.new(layout)
+	add_child_autofree(enemy)
+	return [enemy, cat]
+
+
+func test_reaches_a_cat_behind_a_u_shaped_wall() -> void:
+	var chase := _chase_in_u_wall(true)
+	var enemy: Enemy = chase[0]
+	var cat: Cat = chase[1]
+
+	for frame in 420:
+		if cat.health.current < 100:
+			break
+		await wait_physics_frames(1)
+
+	assert_lt(cat.health.current, 100, "a strike landed")
+	assert_lte(CombatRules.flat_offset(enemy.position, cat.position).length(), enemy.strike_reach)
+
+
+func test_without_a_navigator_the_u_shaped_wall_stops_it() -> void:
+	var chase := _chase_in_u_wall(false)
+	var enemy: Enemy = chase[0]
+	var cat: Cat = chase[1]
+
+	await wait_physics_frames(180)
+
+	assert_gt(CombatRules.flat_offset(enemy.position, cat.position).length(), 2.5)
+	assert_eq(cat.health.current, 100)
