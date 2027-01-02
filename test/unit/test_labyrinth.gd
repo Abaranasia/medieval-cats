@@ -1,0 +1,96 @@
+extends GutTest
+## The labyrinth level opened without a session: map, wiring, spawns and respawn.
+
+const LEVEL_PATH := "res://scenes/levels/labyrinth.tscn"
+
+
+## Not in the tree yet, so nothing is built and nothing spawns.
+func _level() -> Node:
+	assert_true(ResourceLoader.exists(LEVEL_PATH), "level scene exists")
+	if not ResourceLoader.exists(LEVEL_PATH):
+		return null
+	return (load(LEVEL_PATH) as PackedScene).instantiate()
+
+
+## In the tree and past the ready barrier, which opens at once when offline.
+func _run_level(map_seed: int) -> Node:
+	var level := _level()
+	if level == null:
+		return null
+	level.standalone_seed = map_seed
+	add_child_autofree(level)
+	await wait_physics_frames(2)
+	for body: Node in get_tree().get_nodes_in_group("cats") + get_tree().get_nodes_in_group("enemies"):
+		body.set_physics_process(false)
+	return level
+
+
+func _in_start_room(level: Labyrinth, point: Vector3) -> bool:
+	return level.layout.rooms[0].has_point(level.layout.world_to_cell(point))
+
+
+func test_level_wires_both_spawners_camera_and_countdown() -> void:
+	var level := _level()
+	if level == null:
+		return
+	autofree(level)
+	var players: PlayerSpawner = level.get_node("PlayerSpawner")
+	var enemies: EnemySpawner = level.get_node("EnemySpawner")
+
+	assert_eq(players.spawn_points, level.get_node("SpawnPoints"))
+	assert_eq(players.camera_rig, level.get_node("CameraRig"))
+	assert_eq(players.countdown, level.get_node("RespawnCountdown"))
+	assert_eq(players.get_node(players.spawn_path), level.get_node("Players"))
+	assert_eq(enemies.spawn_points, level.get_node("EnemySpawnPoints"))
+	assert_eq(enemies.get_node(enemies.spawn_path), level.get_node("Enemies"))
+
+
+func test_standalone_level_builds_the_map_of_its_seed_before_spawning() -> void:
+	var level: Labyrinth = await _run_level(7)
+	if level == null:
+		return
+	var expected := MapGenerator.generate(7)
+
+	assert_eq(level.layout.tiles, expected.tiles)
+	assert_eq(level.get_node("Geometry/Walls").get_child_count(), MapBuilder.wall_rects(expected).size() * 2)
+	assert_eq(level.get_node("SpawnPoints").get_child_count(), NetworkManager.MAX_PLAYERS)
+	assert_eq(level.get_node("EnemySpawnPoints").get_child_count(), 3)
+	assert_push_error_count(0)
+
+
+func test_standalone_level_spawns_one_cat_in_the_start_room_and_three_enemies() -> void:
+	var level: Labyrinth = await _run_level(7)
+	if level == null:
+		return
+
+	assert_eq(level.get_node("Players").get_child_count(), 1)
+	assert_true(_in_start_room(level, (level.get_node("Players/1") as Cat).position))
+	assert_eq(level.get_node("Enemies").get_child_count(), 3)
+	for enemy: Enemy in level.get_node("Enemies").get_children():
+		assert_false(_in_start_room(level, enemy.position))
+		assert_true(level.layout.is_walkable(level.layout.world_to_cell(enemy.position)))
+
+
+func test_a_cat_that_died_far_away_respawns_in_the_start_room() -> void:
+	var level: Labyrinth = await _run_level(7)
+	if level == null:
+		return
+	(level.get_node("PlayerSpawner") as PlayerSpawner).respawn_delay = 0.2
+	var cat: Cat = level.get_node("Players/1")
+	cat.position = level.layout.cell_to_world(level.layout.enemy_spawns[0])
+	cat.sync_position = cat.position
+	assert_false(_in_start_room(level, cat.position))
+
+	cat.health.take_damage(cat.max_health)
+	await wait_seconds(0.4)
+
+	assert_eq(cat.health.current, cat.max_health)
+	assert_true(_in_start_room(level, cat.position))
+
+
+func test_the_level_reports_its_seed_and_checksum() -> void:
+	var level: Labyrinth = await _run_level(1)
+	if level == null:
+		return
+
+	assert_eq(level.describe(), "seed 1, checksum 1866012420")

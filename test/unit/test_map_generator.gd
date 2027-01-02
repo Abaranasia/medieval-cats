@@ -174,3 +174,79 @@ func test_different_seeds_give_different_maps() -> void:
 ## Recorded value: a failure means existing seeds now give other maps (generator or engine RNG change).
 func test_seed_1_keeps_its_golden_checksum() -> void:
 	assert_eq(hash(MapGenerator.generate(1).tiles), 1866012420)
+
+
+func test_distances_count_four_way_steps_and_mark_unreachable_tiles() -> void:
+	var layout := _small_layout()
+	var steps := layout.distances_from(Vector2i(2, 1))
+	assert_eq(steps, PackedInt32Array([
+		-1, -1, -1, -1,
+		-1, 1, 0, -1,
+		-1, 2, -1, -1,
+	]))
+	assert_eq(layout.distances_from(Vector2i(0, 0)).count(-1), 12, "from a wall")
+
+
+func _has_cat_spawns(layout: MapLayout) -> bool:
+	var spawns := layout.cat_spawns
+	if spawns.size() != 6:
+		return false
+	for i in spawns.size():
+		if not layout.rooms[0].has_point(spawns[i]) or not layout.is_walkable(spawns[i]):
+			return false
+		for j in i:
+			if layout.cell_to_world(spawns[i]).distance_to(layout.cell_to_world(spawns[j])) < 4.0:
+				return false
+	return true
+
+
+## D is the walking distance from the start room's center to the farthest floor tile.
+func _has_enemy_spawns(layout: MapLayout) -> bool:
+	var spawns := layout.enemy_spawns
+	if spawns.size() != 3:
+		return false
+	var from_start := layout.distances_from(layout.rooms[0].get_center())
+	var farthest := Array(from_start).max() as int
+	for i in spawns.size():
+		var tile := spawns[i]
+		if not layout.is_walkable(tile) or from_start[tile.y * layout.size.x + tile.x] * 2 < farthest:
+			return false
+		var from_spawn := layout.distances_from(tile)
+		for j in i:
+			if from_spawn[spawns[j].y * layout.size.x + spawns[j].x] < 6:
+				return false
+	return true
+
+
+func test_every_map_has_six_cat_spawns_four_meters_apart_in_the_start_room() -> void:
+	assert_eq(_seeds_failing(_has_cat_spawns), [] as Array[int])
+
+
+func test_every_map_has_three_spread_enemy_spawns_far_from_the_start_room() -> void:
+	assert_eq(_seeds_failing(_has_enemy_spawns), [] as Array[int])
+
+
+func test_the_same_seed_repeats_the_spawns() -> void:
+	var first := MapGenerator.generate(42)
+	randi()
+	var second := MapGenerator.generate(42)
+	assert_eq(second.cat_spawns, first.cat_spawns)
+	assert_eq(second.enemy_spawns, first.enemy_spawns)
+	assert_eq(first.enemy_spawns.size(), 3)
+
+
+## One straight corridor of 25 tiles: the only valid picks are 12, 18 and 24 steps away,
+## which random choice rarely finds, so the shortest-path fallback has to provide them.
+func test_enemy_spawns_fall_back_to_the_path_to_the_farthest_tile() -> void:
+	var layout := MapLayout.new(Vector2i(27, 3))
+	for x in range(1, 26):
+		layout.tiles[27 + x] = 1
+	layout.rooms = [Rect2i(1, 1, 1, 1)]
+	var rng := RandomNumberGenerator.new()
+	for rng_seed in 20:
+		rng.seed = rng_seed
+		layout.enemy_spawns.clear()
+		MapGenerator._pick_enemy_spawns(layout, rng)
+		var columns := layout.enemy_spawns.map(func(tile: Vector2i) -> int: return tile.x)
+		columns.sort()
+		assert_eq(columns, [13, 19, 25], "rng seed %d" % rng_seed)

@@ -43,13 +43,13 @@ All units run `bash tools/run_tests.sh`; focus with the files named.
 
 ## PR 2: Level, run directly
 
-- [ ] 2.1 RED: extend `test_map_generator.gd`: 6 distinct start-room cat tiles 4 m apart; 3 walkable enemy tiles, 6 steps apart, at least `D/2`; same seed, same spawns (spawn points).
-- [ ] 2.2 GREEN: add spawn fields, `distances_from()`, design steps 4-5 with shortest-path fallback.
-- [ ] 2.3 RED: `test/unit/test_map_builder.gd`: rectangles cover each wall once, no floor; shapes match, 1.5 m high; moving body stops (geometry).
-- [ ] 2.4 GREEN: create `scripts/map/map_builder.gd` (floor, merged walls, markers).
-- [ ] 2.5 RED: `test/unit/test_labyrinth.gd`: standalone map valid, no `push_error`, markers, countdown, 1 cat in start room, 3 enemies; respawn returns to start room (default level).
-- [ ] 2.6 GREEN: create `scripts/map/labyrinth.gd` (build in `_enter_tree()`, `standalone_seed`, print seed and checksum).
-- [ ] 2.7 GREEN: create `scenes/levels/labyrinth.tscn` with arena environment, camera, countdown, spawners with `node_paths`.
+- [x] 2.1 RED: extend `test_map_generator.gd`: 6 distinct start-room cat tiles 4 m apart; 3 walkable enemy tiles, 6 steps apart, at least `D/2`; same seed, same spawns (spawn points).
+- [x] 2.2 GREEN: add spawn fields, `distances_from()`, design steps 4-5 with shortest-path fallback.
+- [x] 2.3 RED: `test/unit/test_map_builder.gd`: rectangles cover each wall once, no floor; shapes match, 1.5 m high; moving body stops (geometry).
+- [x] 2.4 GREEN: create `scripts/map/map_builder.gd` (floor, merged walls, markers).
+- [x] 2.5 RED: `test/unit/test_labyrinth.gd`: standalone map valid, no `push_error`, markers, countdown, 1 cat in start room, 3 enemies; respawn returns to start room (default level).
+- [x] 2.6 GREEN: create `scripts/map/labyrinth.gd` (build in `_enter_tree()`, `standalone_seed`, print seed and checksum).
+- [x] 2.7 GREEN: create `scenes/levels/labyrinth.tscn` with arena environment, camera, countdown, spawners with `node_paths`.
 
 ## PR 3: Integration, default level
 
