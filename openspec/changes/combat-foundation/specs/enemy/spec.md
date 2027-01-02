@@ -11,7 +11,7 @@ The server MUST maintain a configurable number of enemy slots (default 3). A dea
 
 #### Scenario: Initial spawn
 - GIVEN default settings
-- WHEN the game starts
+- WHEN every player has loaded the level (`NetworkManager.all_players_ready`)
 - THEN every peer sees 3 enemies
 
 #### Scenario: Respawn

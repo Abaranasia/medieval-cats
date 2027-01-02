@@ -9,7 +9,7 @@ The server owns health, damage, enemies and respawn timers; cat movement stays o
 | Topic | Decision | Rejected | Why |
 |---|---|---|---|
 | Health replication | Reliable RPC from a server-owned `Health` node; initial value in spawn data | Synchronizer | No late join, so no state to recover |
-| Swing | One `Cat._swing(target_ids)` RPC to all, sent on press; only the server resolves hits | Separate visual and hit RPCs | `@rpc("authority")` limits it to the cat's owner |
+| Swing | One reliable, `call_local` `Cat._swing(target_ids)` RPC to all, sent on press; only the server resolves hits | Separate visual and hit RPCs | `@rpc("authority")` limits it to the cat's owner |
 | Hit check | Loop over living enemies; accept those listed and in range | Loop over received ids | Duplicate ids cannot stack; cats are never targets |
 | Arc check | Attacker's client only | Also on server | Owner favors what the attacker sees |
 | Cat respawn | RPC on `PlayerSpawner` | RPC on `Cat` | The spawner is server-owned and outlives the cat |
@@ -25,6 +25,7 @@ The server owns health, damage, enemies and respawn timers; cat movement stays o
     Respawn: died (server) -> timer -> _respawn_cat RPC -> all: move cat, restore health
 
 - **Swing validation**: attacker alive, cooldown passed, enemy alive and within range plus tolerance. Measure from `sync_position`; `position` is smoothed on the server.
+- **Trust trade-off (accepted)**: `sync_position` is written by the cat's owner, so the range check trusts a client-written position. Acceptable for co-op with invited players.
 - **Enemy strike**: locks the nearest living cat when the windup starts; decides the hit only when it ends.
 
 ## Interfaces / Contracts
@@ -50,6 +51,9 @@ class_name EnemyBrain extends RefCounted
 enum State { CHASE, WINDUP, RECOVER }
 func tick(delta: float, target_distance: float) -> bool # true = strike lands; INF = no target
 
+# Cat
+@rpc("authority", "call_local", "reliable") func _swing(target_ids: PackedInt32Array) -> void
+
 # PlayerSpawner
 @rpc("authority", "call_local", "reliable") func _respawn_cat(peer_id: int, position: Vector3) -> void
 ```
@@ -73,6 +77,9 @@ Exported starting values:
 - **Lookup**: groups `cats` and `enemies`, skipping dead nodes. Respawn finds cats by peer id and tolerates a missing one.
 - **Visuals**: the swing lives in `CatVisuals`, which rewrites arm rotation every frame. `_apply_fur_color` must skip the sword.
 - **Enemy sync**: the cats' 20 Hz pattern, plus an on-change windup flag.
+- **Initial spawn**: `EnemySpawner` spawns only on `NetworkManager.all_players_ready`.
+- **Respawn position**: `_respawn_cat` sets `position` and `sync_position` on every peer, so remotes and the server never keep the death position.
+- **Lost target**: a locked windup target that was freed (disconnect) is checked with `is_instance_valid`; no damage, no error.
 
 **Future hooks, not built**: dodge adds a check in `take_damage`; party scaling changes `EnemySpawner._stats_for_spawn()`.
 
@@ -119,5 +126,5 @@ No migration required. Revert PR 2 alone, or both.
 
 ## Open Questions
 
-- [ ] Split into two PRs or approve a size exception? Needed before apply.
+- [x] Delivery decided: three PRs (1a, 1b, 2), stacked to `main`.
 - [ ] Is a 5 s cat respawn right? Adjustable; not blocking.
