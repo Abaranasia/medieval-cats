@@ -58,6 +58,20 @@ func test_dead_enemy_is_removed_then_replaced_after_the_delay() -> void:
 	assert_eq(enemies[2].position.x, 2.0)
 
 
+func test_first_and_replacement_enemies_get_the_navigator() -> void:
+	var navigator := MapNavigator.new(MapGenerator.generate(1))
+	_spawner.navigator = navigator
+	NetworkManager.all_players_ready.emit()
+
+	assert_eq(_living().map(func(e: Enemy) -> MapNavigator: return e.navigator), [navigator, navigator, navigator])
+	(_living()[0] as Enemy).health.take_damage(9)
+	await wait_seconds(0.4)
+
+	var replacement: Enemy = _living()[2]
+	assert_eq(replacement.enemy_id, 3)
+	assert_same(replacement.navigator, navigator)
+
+
 func test_never_exceeds_the_slot_count() -> void:
 	NetworkManager.all_players_ready.emit()
 	for enemy: Enemy in _living():

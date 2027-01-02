@@ -43,6 +43,14 @@ func test_player_ids_are_only_the_host_id_when_offline() -> void:
 	assert_eq(NetworkManager.get_player_ids(), [1] as Array[int])
 
 
+func test_reset_clears_the_map_seed() -> void:
+	NetworkManager.map_seed = 42
+
+	NetworkManager._reset_session()
+
+	assert_eq(NetworkManager.map_seed, 0)
+
+
 func test_player_ids_are_sorted() -> void:
 	NetworkManager._registry = {900: true, 1: true, 42: true}
 

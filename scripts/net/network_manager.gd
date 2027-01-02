@@ -11,7 +11,7 @@ const EXTRA_SLOTS := 4
 const READY_TIMEOUT_SECONDS := 20.0
 
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
-const ARENA_SCENE := "res://scenes/levels/test_arena.tscn"
+const LEVEL_SCENE := "res://scenes/levels/labyrinth.tscn"
 
 enum State { OFFLINE, CONNECTING, LOBBY, IN_GAME }
 
@@ -23,13 +23,15 @@ signal player_connected(peer_id: int)
 signal player_disconnected(peer_id: int)
 signal connection_failed(message: String)
 signal session_ended(message: String)
-signal all_players_ready ## Server only (also emitted offline for the standalone arena).
+signal all_players_ready ## Server only (also emitted offline for a standalone level).
 
 var state: State = State.OFFLINE
+## Seed of the current game's map, chosen by the host; 0 outside a game.
+var map_seed: int = 0
 
 var _registry: Dictionary = {} ## peer_id -> true, admitted peers.
 var _pending: Dictionary = {} ## peer_id -> true, authenticated but not yet connected (server only).
-var _ready_peers: Dictionary = {} ## peer_id -> true, peers that finished loading the arena (server only).
+var _ready_peers: Dictionary = {} ## peer_id -> true, peers that finished loading the level (server only).
 var _barrier_fired: bool = false
 var _ready_generation: int = 0 ## Bumped on game start, barrier completion and reset; invalidates stale ready timers.
 var _rejection_message: String = ""
@@ -110,7 +112,7 @@ func can_start() -> bool:
 func start_game() -> void:
 	if not multiplayer.is_server() or not can_start():
 		return
-	_load_game.rpc()
+	_load_game.rpc(randi())
 
 
 ## Called by the level's spawner once it can receive spawn packets.
@@ -121,7 +123,7 @@ func report_level_ready() -> void:
 
 func _report_ready() -> void:
 	if state == State.OFFLINE:
-		# Standalone arena run: no barrier to wait for.
+		# Standalone level run: no barrier to wait for.
 		all_players_ready.emit()
 	elif multiplayer.is_server():
 		_mark_ready(1)
@@ -254,14 +256,20 @@ func _on_connect_timeout() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _load_game() -> void:
+func _load_game(new_seed: int) -> void:
+	map_seed = new_seed # Before the level change, which builds from it.
 	state = State.IN_GAME
 	_ready_peers.clear()
 	_barrier_fired = false
 	_ready_generation += 1
 	if multiplayer.is_server():
 		get_tree().create_timer(READY_TIMEOUT_SECONDS).timeout.connect(_on_ready_timeout.bind(_ready_generation))
-	get_tree().change_scene_to_file.call_deferred(ARENA_SCENE)
+	_change_to_level()
+
+
+## Separate so tests can load a game without changing their own scene.
+func _change_to_level() -> void:
+	get_tree().change_scene_to_file.call_deferred(LEVEL_SCENE)
 
 
 ## Server only. Kicks peers that never reported ready; the disconnect re-runs the barrier.
@@ -341,4 +349,5 @@ func _reset_session() -> void:
 	_ready_peers.clear()
 	_barrier_fired = false
 	_ready_generation += 1
+	map_seed = 0
 	state = State.OFFLINE

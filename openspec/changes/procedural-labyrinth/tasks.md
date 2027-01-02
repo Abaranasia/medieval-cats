@@ -53,14 +53,14 @@ All units run `bash tools/run_tests.sh`; focus with the files named.
 
 ## PR 3: Integration, default level
 
-- [ ] 3.1 RED: `test/unit/test_map_navigator.gd`: U-shaped wall, walkable steps, moved target, no corner cutting, outside points safe (chase).
-- [ ] 3.2 GREEN: create `scripts/map/map_navigator.gd` (`AStarGrid2D`).
-- [ ] 3.3 RED: `test_enemy.gd`: reaches cat behind real U wall; no navigator stays stuck (straight chase). `test_enemy_spawner.gd`: first and replacement enemies get navigator.
-- [ ] 3.4 GREEN: wire `scripts/enemy/enemy.gd` (movement and moving yaw only) and `scripts/net/enemy_spawner.gd`.
-- [ ] 3.5 RED: `test/unit/test_game_start.gd` (loopback pair): same seed, one level change; level uses it. `test_network_manager.gd`: reset clears seed (map seed).
-- [ ] 3.6 GREEN: `scripts/net/network_manager.gd`: `map_seed`, `_load_game(new_seed)`, `_change_to_level()`, `LEVEL_SCENE`; use `Callable` if test subclass loses RPC config.
-- [ ] 3.7 GREEN: `labyrinth.gd` uses session seed, provides server navigator before ready report (spawn after map).
-- [ ] 3.8 REFACTOR; measure route cost for 3 enemies, cache by tile pair only if needed.
+- [x] 3.1 RED: `test/unit/test_map_navigator.gd`: U-shaped wall, walkable steps, moved target, no corner cutting, outside points safe (chase).
+- [x] 3.2 GREEN: create `scripts/map/map_navigator.gd` (`AStarGrid2D`).
+- [x] 3.3 RED: `test_enemy.gd`: reaches cat behind real U wall; no navigator stays stuck (straight chase). `test_enemy_spawner.gd`: first and replacement enemies get navigator.
+- [x] 3.4 GREEN: wire `scripts/enemy/enemy.gd` (movement and moving yaw only) and `scripts/net/enemy_spawner.gd`.
+- [x] 3.5 RED: `test/unit/test_game_start.gd` (loopback pair): same seed, one level change; level uses it. `test_network_manager.gd`: reset clears seed (map seed).
+- [x] 3.6 GREEN: `scripts/net/network_manager.gd`: `map_seed`, `_load_game(new_seed)`, `_change_to_level()`, `LEVEL_SCENE`; use `Callable` if test subclass loses RPC config.
+- [x] 3.7 GREEN: `labyrinth.gd` uses session seed, provides server navigator before ready report (spawn after map).
+- [x] 3.8 REFACTOR; measure route cost for 3 enemies, cache by tile pair only if needed. Measured: mean 17 us per query, no cache.
 
 ## Manual checks (owner)
 
