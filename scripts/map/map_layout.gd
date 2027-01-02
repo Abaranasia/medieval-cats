@@ -3,12 +3,17 @@ extends RefCounted
 ## Tile grid of a map, centered on the world origin. Read-only after generation.
 
 const TILE_SIZE := 2.0
+const NEIGHBOURS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
 var size: Vector2i
 ## Row-major, 1 = floor.
 var tiles: PackedByteArray
 ## Tile rects; the first one is the start room.
 var rooms: Array[Rect2i] = []
+## Tiles in the start room.
+var cat_spawns: Array[Vector2i] = []
+## Tiles far from the start room.
+var enemy_spawns: Array[Vector2i] = []
 
 
 ## Starts as solid wall.
@@ -39,3 +44,24 @@ func cell_to_world(tile: Vector2i) -> Vector3:
 
 func world_to_cell(point: Vector3) -> Vector2i:
 	return Vector2i((Vector2(point.x, point.z) / TILE_SIZE + Vector2(size) / 2.0).floor())
+
+
+## Row-major 4-way walking steps from `tile`; -1 where it cannot be reached.
+func distances_from(tile: Vector2i) -> PackedInt32Array:
+	var steps := PackedInt32Array()
+	steps.resize(tiles.size())
+	steps.fill(-1)
+	if not is_walkable(tile):
+		return steps
+	steps[tile.y * size.x + tile.x] = 0
+	var pending: Array[Vector2i] = [tile]
+	var head := 0
+	while head < pending.size():
+		var current := pending[head]
+		head += 1
+		for offset in NEIGHBOURS:
+			var next := current + offset
+			if is_walkable(next) and steps[next.y * size.x + next.x] == -1:
+				steps[next.y * size.x + next.x] = steps[current.y * size.x + current.x] + 1
+				pending.append(next)
+	return steps

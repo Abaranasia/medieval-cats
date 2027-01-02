@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/map/labyrinth.gd" id="1_labyrinth"]
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="2_rig"]
+[ext_resource type="Script" path="res://scripts/net/player_spawner.gd" id="3_spawner"]
+[ext_resource type="Script" path="res://scripts/net/enemy_spawner.gd" id="4_enemies"]
+[ext_resource type="PackedScene" path="res://scenes/ui/respawn_countdown.tscn" id="5_countdown"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.02, 0.02, 0.03, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.25, 0.27, 0.4, 1)
+ambient_light_energy = 0.5
+fog_enabled = true
+fog_light_color = Color(0.06, 0.06, 0.09, 1)
+fog_density = 0.01
+
+[node name="Labyrinth" type="Node3D"]
+script = ExtResource("1_labyrinth")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 0, 10, 0)
+light_color = Color(0.7, 0.75, 1, 1)
+light_energy = 0.8
+shadow_enabled = true
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Players" type="Node3D" parent="."]
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="EnemySpawnPoints" type="Node3D" parent="."]
+
+[node name="CameraRig" type="Node3D" parent="."]
+transform = Transform3D(0.7071068, 0, 0.7071068, 0, 1, 0, -0.7071068, 0, 0.7071068, 0, 0, 0)
+script = ExtResource("2_rig")
+
+[node name="RespawnCountdown" parent="." instance=ExtResource("5_countdown")]
+
+[node name="PlayerSpawner" type="MultiplayerSpawner" parent="." node_paths=PackedStringArray("spawn_points", "camera_rig", "countdown")]
+spawn_path = NodePath("../Players")
+script = ExtResource("3_spawner")
+spawn_points = NodePath("../SpawnPoints")
+camera_rig = NodePath("../CameraRig")
+countdown = NodePath("../RespawnCountdown")
+
+[node name="EnemySpawner" type="MultiplayerSpawner" parent="." node_paths=PackedStringArray("spawn_points")]
+spawn_path = NodePath("../Enemies")
+script = ExtResource("4_enemies")
+spawn_points = NodePath("../EnemySpawnPoints")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+transform = Transform3D(1, 0, 0, 0, 0.8164966, 0.5773503, 0, -0.5773503, 0.8164966, 0, 23.094, 32.660)
+projection = 1
+size = 12.0
+near = 0.1
+far = 100.0

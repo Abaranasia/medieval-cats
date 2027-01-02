@@ -10,7 +10,14 @@ const ROOM_CELLS := 2
 const ROOM_TILES := ROOM_CELLS * STRIDE - 1
 const EXTRA_ROOMS := 2
 const MIN_LOOPS := 3
-const NEIGHBOURS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+## 4 m apart, relative to the start room.
+const CAT_OFFSETS: Array[Vector2i] = [
+	Vector2i(0, 1), Vector2i(2, 1), Vector2i(4, 1),
+	Vector2i(0, 3), Vector2i(2, 3), Vector2i(4, 3),
+]
+const ENEMY_SPAWNS := 3
+## Minimum walking steps between two enemy spawns.
+const ENEMY_SPACING := 6
 
 
 static func generate(map_seed: int) -> MapLayout:
@@ -20,6 +27,9 @@ static func generate(map_seed: int) -> MapLayout:
 	_carve_maze(layout, rng)
 	_carve_rooms(layout, rng)
 	_add_loops(layout, rng)
+	for offset in CAT_OFFSETS:
+		layout.cat_spawns.append(layout.rooms[0].position + offset)
+	_pick_enemy_spawns(layout, rng)
 	return layout
 
 
@@ -96,7 +106,7 @@ static func _closed_neighbours(layout: MapLayout, cell: Vector2i) -> Array[Vecto
 
 static func _neighbours(cell: Vector2i) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
-	for step in NEIGHBOURS:
+	for step in MapLayout.NEIGHBOURS:
 		if Rect2i(0, 0, CELLS, CELLS).has_point(cell + step):
 			found.append(cell + step)
 	return found
@@ -115,6 +125,41 @@ static func _carve(layout: MapLayout, rect: Rect2i) -> void:
 	for y in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
 			layout.tiles[y * layout.size.x + x] = 1
+
+
+## Random tiles at least half of the farthest walking distance from the start room.
+static func _pick_enemy_spawns(layout: MapLayout, rng: RandomNumberGenerator) -> void:
+	var from_start := layout.distances_from(layout.rooms[0].get_center())
+	var steps_to := func(tile: Vector2i) -> int: return from_start[tile.y * layout.size.x + tile.x]
+	var cells := layout.walkable_cells()
+	var farthest := cells[0]
+	for tile in cells:
+		if steps_to.call(tile) > steps_to.call(farthest):
+			farthest = tile
+	var candidates := cells.filter(func(tile: Vector2i) -> bool:
+		return steps_to.call(tile) * 2 >= steps_to.call(farthest))
+	while layout.enemy_spawns.size() < ENEMY_SPAWNS and not candidates.is_empty():
+		var chosen := _pick(candidates, rng)
+		layout.enemy_spawns.append(chosen)
+		var from_chosen := layout.distances_from(chosen)
+		candidates = candidates.filter(func(tile: Vector2i) -> bool:
+			return from_chosen[tile.y * layout.size.x + tile.x] >= ENEMY_SPACING)
+	if layout.enemy_spawns.size() < ENEMY_SPAWNS:
+		_spawn_along_path(layout, farthest, steps_to)
+
+
+## Fallback: tiles every ENEMY_SPACING steps back along one shortest path from the farthest tile.
+static func _spawn_along_path(layout: MapLayout, farthest: Vector2i, steps_to: Callable) -> void:
+	layout.enemy_spawns.clear()
+	var tile := farthest
+	while layout.enemy_spawns.size() < ENEMY_SPAWNS:
+		if (steps_to.call(farthest) - steps_to.call(tile)) % ENEMY_SPACING == 0:
+			layout.enemy_spawns.append(tile)
+		for offset in MapLayout.NEIGHBOURS:
+			var next := tile + offset
+			if layout.is_walkable(next) and steps_to.call(next) == steps_to.call(tile) - 1:
+				tile = next
+				break
 
 
 static func _random_cell(rng: RandomNumberGenerator, side: int) -> Vector2i:
