@@ -37,15 +37,15 @@ Every code task: failing test first (RED), implement (GREEN), refactor. Tests, c
 
 Branch from updated `main`.
 
-- [ ] 1.6 `scripts/enemy/enemy.gd`, `scenes/enemy/enemy.tscn`, `scripts/combat/health_label.gd` + test: nearest cat, retarget, cached server flag, 20 Hz sync, label, flash; layer 3, mask 1,3. (E2, C3)
-- [ ] 1.7 `scripts/net/enemy_spawner.gd` + test: 3 slots, 10 s replacement with new id, never over 3, stats in spawn data (`_stats_for_spawn`). (E1)
-- [ ] 1.8 Wire `scenes/levels/test_arena.tscn`: enemies container, markers, spawner with `node_paths=PackedStringArray("spawn_points")`; test references resolve. (E1)
-- [ ] 1.9 `project.godot`: `attack` on left mouse. `cat.tscn`/`cat.gd`: sword, `cats` group, layer 2, mask 1,2. (C1)
-- [ ] 1.10 `cat.gd`, `cat_visuals.gd` + `test/unit/test_cat_swing.gd`: cooldown, arc on owner, `_swing` RPC, animation; fur skips sword. (C1)
-- [ ] 1.11 Server validation in `_swing` + tests: off-arc accepted; far, early, dead, non-enemy, duplicate ids rejected; range from `sync_position`; cats unharmed. (C2)
-- [ ] 1.12 Manual, 3 instances: 3 enemies and swings visible everywhere; host and client kills; matching health; respawn; retarget on disconnect; non-host cannot change health/enemy state; movement stays immediate; direct IP only. (E1, E2, C3, N1)
-- [ ] 1.13 `test/unit/test_client_authority.gd`: a non-server caller cannot change health or enemy state (loopback peers in one GUT run). (C3, N1)
-- [ ] 1.14 Run tests; confirm diff is within 800 lines.
+- [x] 1.6 `scripts/enemy/enemy.gd`, `scenes/enemy/enemy.tscn`, `scripts/combat/health_label.gd` + test: nearest cat, retarget, cached server flag, 20 Hz sync, label, flash; layer 3, mask 1,3. (E2, C3)
+- [x] 1.7 `scripts/net/enemy_spawner.gd` + test: 3 slots, 10 s replacement with new id, never over 3, stats in spawn data (`_stats_for_spawn`). (E1)
+- [x] 1.8 Wire `scenes/levels/test_arena.tscn`: enemies container, markers, spawner with `node_paths=PackedStringArray("spawn_points")`; test references resolve. (E1)
+- [x] 1.9 `project.godot`: `attack` on left mouse. `cat.tscn`/`cat.gd`: sword, `cats` group, layer 2, mask 1,2. (C1)
+- [x] 1.10 `cat.gd`, `cat_visuals.gd` + `test/unit/test_cat_swing.gd`: cooldown, arc on owner, `_swing` RPC, animation; fur skips sword. (C1)
+- [x] 1.11 Server validation in `_swing` + tests: off-arc accepted; far, early, dead, non-enemy, duplicate ids rejected; range from `sync_position`; cats unharmed. (C2)
+- [x] 1.12 Manual, 3 instances: 3 enemies and swings visible everywhere; host and client kills; matching health; respawn; retarget on disconnect; non-host cannot change health/enemy state; movement stays immediate; direct IP only. (E1, E2, C3, N1) Owner passed: 3 enemies in all windows, host and client swings, matching health, respawn, client disconnect without errors. Client-write protection is covered by 1.13.
+- [x] 1.13 `test/unit/test_client_authority.gd`: a non-server caller cannot change health or enemy state (loopback peers in one GUT run). (C3, N1)
+- [x] 1.14 Run tests; confirm diff is within 800 lines.
 
 ## PR 2: Chasers fight back
 
