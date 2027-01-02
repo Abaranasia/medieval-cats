@@ -125,3 +125,30 @@ func test_enemy_stays_put_when_every_cat_is_dead() -> void:
 
 	assert_eq(Vector2(enemy.position.x, enemy.position.z), Vector2.ZERO)
 	assert_false(enemy.sync_windup)
+
+
+func test_only_a_position_from_the_current_life_is_applied() -> void:
+	var cat := _cat()
+	cat.respawn_at(Vector3(1, 0, 1), 1)
+
+	for other_life: int in [0, 2]:
+		cat.sync_life_position = Vector4(9, 0, 9, other_life)
+		assert_eq(cat.sync_position, Vector3(1, 0, 1), "life %d" % other_life)
+
+	cat.sync_life_position = Vector4(4, 0, 5, 1)
+
+	assert_eq(cat.sync_position, Vector3(4, 0, 5))
+	assert_eq(cat.sync_life_position, Vector4(4, 0, 5, 1))
+
+
+## ALWAYS, not on change: a position dropped around a respawn must be sent again.
+func test_cat_replicates_life_position_yaw_and_velocity_every_interval() -> void:
+	var sync: MultiplayerSynchronizer = _cat().get_node("MultiplayerSynchronizer")
+	var config := sync.replication_config
+
+	assert_eq(config.get_properties(), [
+		NodePath(".:sync_life_position"), NodePath(".:sync_yaw"), NodePath(".:velocity"),
+	] as Array[NodePath])
+	for path: NodePath in config.get_properties():
+		assert_eq(config.property_get_replication_mode(path),
+				SceneReplicationConfig.REPLICATION_MODE_ALWAYS, str(path))

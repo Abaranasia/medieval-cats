@@ -99,17 +99,14 @@ func _on_cat_died(cat: Cat) -> void:
 
 
 func _respawn(peer_id: int, position: Vector3) -> void:
-	if _find_cat(peer_id) != null:
-		_respawn_cat.rpc(peer_id, position)
-
-
-## Sets both positions everywhere, so no peer keeps using the death position.
-@rpc("authority", "call_local", "reliable")
-func _respawn_cat(peer_id: int, position: Vector3) -> void:
 	var cat := _find_cat(peer_id)
-	if cat == null:
-		return
-	cat.position = position
-	cat.sync_position = position
-	cat.velocity = Vector3.ZERO
-	cat.health.restore()
+	if cat != null:
+		_respawn_cat.rpc(peer_id, position, cat.life + 1)
+
+
+## The server numbers the lives, so peers cannot drift apart.
+@rpc("authority", "call_local", "reliable")
+func _respawn_cat(peer_id: int, position: Vector3, life: int) -> void:
+	var cat := _find_cat(peer_id)
+	if cat != null:
+		cat.respawn_at(position, life)

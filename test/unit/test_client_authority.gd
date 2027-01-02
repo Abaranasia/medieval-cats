@@ -120,6 +120,11 @@ func test_client_sees_the_windup_tint() -> void:
 
 ## Real spawn through a PlayerSpawner on both branches; the client owns the cat.
 func _spawn_client_cats() -> Array[Cat]:
+	return await _spawn_cats(_client_id)
+
+
+## Returns the host's copy, then the client's. Peer 1 is the host.
+func _spawn_cats(owner_id: int) -> Array[Cat]:
 	for branch: Node3D in [_host, _client]:
 		var points := Node3D.new()
 		points.add_child(Marker3D.new())
@@ -132,11 +137,11 @@ func _spawn_client_cats() -> Array[Cat]:
 		for node: Node in [points, rig, spawner]:
 			branch.add_child(node)
 	(_host.get_node("PlayerSpawner") as PlayerSpawner).spawn(
-			{"peer_id": _client_id, "position": Vector3(2, 0, 3), "color_index": 1})
+			{"peer_id": owner_id, "position": Vector3(2, 0, 3), "color_index": 1})
 	await wait_seconds(0.3)
 	var cats: Array[Cat] = []
 	for branch: Node3D in [_host, _client]:
-		var cat: Cat = branch.get_node(str(_client_id))
+		var cat: Cat = branch.get_node(str(owner_id))
 		cat.set_physics_process(false)
 		cats.append(cat)
 	return cats
@@ -162,8 +167,106 @@ func test_client_cannot_respawn_its_own_cat() -> void:
 	cats[0].health.take_damage(100)
 	await wait_seconds(0.2)
 
-	(_client.get_node("PlayerSpawner") as PlayerSpawner)._respawn_cat.rpc_id(1, _client_id, Vector3.ZERO)
+	(_client.get_node("PlayerSpawner") as PlayerSpawner)._respawn_cat.rpc_id(1, _client_id, Vector3.ZERO, 1)
 	await wait_seconds(0.3)
 
 	assert_eq(cats[0].health.current, 0)
+	assert_eq(cats[0].life, 0)
 	assert_engine_error("_respawn_cat")
+
+
+func _spawner(branch: Node3D) -> PlayerSpawner:
+	return branch.get_node("PlayerSpawner")
+
+
+## The owner's physics is off in these tests, so a move is written by hand.
+func _place(cat: Cat, at: Vector3) -> void:
+	cat.position = at
+	cat.sync_position = at
+
+
+## The owner keeps sending its death position until the respawn reaches it.
+func test_position_from_the_previous_life_is_ignored() -> void:
+	var cats: Array[Cat] = await _spawn_client_cats()
+	var spawn := Vector3(2, 0, 3)
+	_spawner(_host).respawn_delay = 60.0 # Keeps the real timer out of the way.
+	cats[0].set_physics_process(true) # Remote smoothing on the host.
+	_place(cats[1], Vector3(9, 0, 9))
+	await wait_seconds(0.3)
+	assert_eq(cats[0].sync_position, Vector3(9, 0, 9))
+
+	cats[0].health.take_damage(100)
+	_spawner(_host)._respawn_cat(_client_id, spawn, 1) # The client has not heard yet.
+	var marker := Vector3(0, 0, 7)
+	cats[1].velocity = marker
+	await wait_seconds(0.3)
+
+	assert_eq(cats[0].velocity, marker, "a packet from the old life arrived")
+	assert_eq(cats[0].sync_position, spawn)
+	assert_eq(cats[0].position, spawn)
+
+	_spawner(_client)._respawn_cat(_client_id, spawn, 1)
+	_place(cats[1], Vector3(4, 0, 4))
+	await wait_seconds(0.3)
+
+	assert_eq(cats[0].sync_position, Vector3(4, 0, 4))
+	assert_almost_eq(cats[0].position.x, 4.0, 0.1)
+
+
+## A new life's position may overtake the reliable respawn RPC.
+func test_position_ahead_of_the_respawn_waits_for_it() -> void:
+	var cats: Array[Cat] = await _spawn_client_cats()
+	var spawn := Vector3(2, 0, 3)
+	_spawner(_host).respawn_delay = 60.0
+	cats[0].set_physics_process(true)
+	_place(cats[1], Vector3(9, 0, 9))
+	await wait_seconds(0.3)
+	cats[0].health.take_damage(100)
+	await wait_seconds(0.2)
+
+	_spawner(_client)._respawn_cat(_client_id, spawn, 1) # The host has not yet.
+	_place(cats[1], Vector3(4, 0, 4))
+	var marker := Vector3(0, 0, 7)
+	cats[1].velocity = marker
+	await wait_seconds(0.3)
+
+	assert_eq(cats[0].velocity, marker, "a packet from the new life arrived")
+	assert_eq(cats[0].position, Vector3(9, 0, 9))
+
+	_spawner(_host)._respawn_cat(_client_id, spawn, 1)
+	await wait_seconds(0.3)
+
+	assert_eq(cats[0].sync_position, Vector3(4, 0, 4))
+	assert_almost_eq(cats[0].position.x, 4.0, 0.1)
+
+
+## Kills the cat three times on the real timer; the other peer must follow every life.
+func _assert_remote_follows_through_respawns(owner_id: int) -> void:
+	var cats: Array[Cat] = await _spawn_cats(owner_id)
+	var owner_index := 0 if owner_id == 1 else 1
+	var mine := cats[owner_index]
+	var remote := cats[1 - owner_index]
+	_spawner(_host).respawn_delay = 0.2
+	remote.set_physics_process(true)
+
+	for life: int in [1, 2, 3]:
+		_place(mine, Vector3(9, 0, 9))
+		await wait_seconds(0.2)
+		cats[0].health.take_damage(100)
+		await wait_seconds(0.5)
+		assert_eq([mine.life, remote.life], [life, life])
+		assert_eq(remote.health.current, 100)
+
+		var moved := Vector3(4 + life, 0, 5)
+		_place(mine, moved)
+		await wait_seconds(0.3)
+		assert_eq(remote.sync_position, moved, "life %d" % life)
+		assert_almost_eq(remote.position.x, moved.x, 0.1)
+
+
+func test_client_owned_cat_keeps_syncing_after_repeated_respawns() -> void:
+	await _assert_remote_follows_through_respawns(_client_id)
+
+
+func test_host_owned_cat_keeps_syncing_after_repeated_respawns() -> void:
+	await _assert_remote_follows_through_respawns(1)
