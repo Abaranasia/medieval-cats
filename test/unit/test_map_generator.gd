@@ -331,3 +331,13 @@ func test_generator_sites_fall_back_to_the_path_to_the_farthest_tile() -> void:
 				func(tile: Vector2i) -> int: return tile.x)
 		columns.sort()
 		assert_eq(columns, [13, 21, 29, 37], "rng seed %d" % rng_seed)
+
+
+func test_generator_sites_repeat_across_100_seeds() -> void:
+	var differing: Array[int] = []
+	for map_seed in 100:
+		var first := MapGenerator.generate(map_seed).generator_sites
+		randi()
+		if first.size() != 4 or MapGenerator.generate(map_seed).generator_sites != first:
+			differing.append(map_seed)
+	assert_eq(differing, [] as Array[int])

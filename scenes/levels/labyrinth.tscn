@@ -34,6 +34,8 @@ shadow_enabled = true
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 
+[node name="Generators" type="Node3D" parent="."]
+
 [node name="Enemies" type="Node3D" parent="."]
 
 [node name="EnemySpawnPoints" type="Node3D" parent="."]

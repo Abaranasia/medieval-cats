@@ -130,16 +130,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_attack()
 
 
-## Owner only: swings if off cooldown and reports the enemies this peer sees in the arc.
+## Owner only: swings if off cooldown and reports the targets this peer sees in the arc.
 func try_attack() -> void:
 	if not health.is_alive() or not _swing_cooldown.try_use(_now()):
 		return
 	var half_angle := deg_to_rad(attack_half_angle_degrees)
 	var target_ids := PackedInt32Array()
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var enemy := node as Enemy
-		if CombatRules.is_in_arc(position, rotation.y, enemy.position, attack_reach, half_angle):
-			target_ids.append(enemy.enemy_id)
+	for target in _sword_targets():
+		if CombatRules.is_in_arc(position, rotation.y, target.position, attack_reach, half_angle):
+			target_ids.append(_hit_id(target))
 	_swing.rpc(target_ids)
 
 
@@ -152,17 +151,30 @@ func _swing(target_ids: PackedInt32Array) -> void:
 		_resolve_hits(target_ids)
 
 
-## Server only. Walks the living enemies, so repeated ids cannot stack damage.
+## Server only. Walks the targets, so repeated ids cannot stack damage.
 ## The arc is not re-checked, and sync_position is owner-written (trusted).
 func _resolve_hits(target_ids: PackedInt32Array) -> void:
 	if not _server_cooldown.try_use(_now(), cooldown_tolerance):
 		return
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var enemy := node as Enemy
-		if enemy.enemy_id not in target_ids:
+	for target in _sword_targets():
+		if _hit_id(target) not in target_ids:
 			continue
-		if CombatRules.is_in_reach(sync_position, enemy.position, attack_reach + range_tolerance):
-			enemy.health.take_damage(attack_damage)
+		if CombatRules.is_in_reach(sync_position, target.position, attack_reach + range_tolerance):
+			(target.get_node("Health") as Health).take_damage(attack_damage)
+
+
+## Everything the sword can damage. An array, not a lookup by id, which could drop a target.
+func _sword_targets() -> Array[Node3D]:
+	var targets: Array[Node3D] = []
+	targets.assign(get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("generators"))
+	return targets
+
+
+## The id a swing reports for a target: enemy ids are 0 or more, generator ids negative.
+static func _hit_id(target: Node3D) -> int:
+	if target is Enemy:
+		return (target as Enemy).enemy_id
+	return (target as EnemyGenerator).hit_id
 
 
 func _now() -> float:
