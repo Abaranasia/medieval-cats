@@ -176,6 +176,23 @@ func test_seed_1_keeps_its_golden_checksum() -> void:
 	assert_eq(hash(MapGenerator.generate(1).tiles), 1866012420)
 
 
+## One hash of what `read` returns for every seed.
+func _checksum(read: Callable) -> int:
+	var values := []
+	for map_seed in SEED_COUNT:
+		values.append(read.call(MapGenerator.generate(map_seed)))
+	return hash(values)
+
+
+## Recorded before generator sites existed: placing them must not change these.
+func test_mazes_and_cat_spawns_keep_their_golden_checksum() -> void:
+	assert_eq(_checksum(func(layout: MapLayout) -> Array: return [layout.tiles, layout.cat_spawns]), 35591902)
+
+
+func test_enemy_spawns_keep_their_golden_checksum() -> void:
+	assert_eq(_checksum(func(layout: MapLayout) -> Array: return layout.enemy_spawns), 1438831350)
+
+
 func test_distances_count_four_way_steps_and_mark_unreachable_tiles() -> void:
 	var layout := _small_layout()
 	var steps := layout.distances_from(Vector2i(2, 1))
@@ -250,3 +267,67 @@ func test_enemy_spawns_fall_back_to_the_path_to_the_farthest_tile() -> void:
 		var columns := layout.enemy_spawns.map(func(tile: Vector2i) -> int: return tile.x)
 		columns.sort()
 		assert_eq(columns, [13, 19, 25], "rng seed %d" % rng_seed)
+
+
+## D as above; sites are at least D / 3 steps away and 8 steps apart.
+func _has_generator_sites(layout: MapLayout) -> bool:
+	var sites := layout.generator_sites
+	if sites.size() != 4:
+		return false
+	var from_start := layout.distances_from(layout.rooms[0].get_center())
+	var farthest := Array(from_start).max() as int
+	for i in sites.size():
+		var tile := sites[i]
+		if not layout.is_walkable(tile) or layout.rooms[0].has_point(tile):
+			return false
+		if from_start[tile.y * layout.size.x + tile.x] * 3 < farthest:
+			return false
+		var from_site := layout.distances_from(tile)
+		for j in i:
+			if from_site[sites[j].y * layout.size.x + sites[j].x] < 8:
+				return false
+	return true
+
+
+func test_every_map_has_four_spread_generator_sites_outside_the_start_room() -> void:
+	assert_eq(_seeds_failing(_has_generator_sites), [] as Array[int])
+
+
+func test_generator_sites_never_cut_the_floor() -> void:
+	assert_eq(_seeds_failing(func(layout: MapLayout) -> bool:
+		var floor_tiles := {}
+		for tile in layout.walkable_cells():
+			floor_tiles[tile] = true
+		for site in layout.generator_sites:
+			floor_tiles.erase(site)
+		return layout.generator_sites.size() == 4 \
+				and _group(floor_tiles.keys()[0], floor_tiles, ORTHOGONAL).size() == floor_tiles.size()
+	), [] as Array[int])
+
+
+func test_the_same_seed_repeats_the_generator_sites_whatever_the_global_rng_does() -> void:
+	seed(1)
+	var first := MapGenerator.generate(42)
+	seed(2)
+	randi()
+	var second := MapGenerator.generate(42)
+	assert_eq(first.generator_sites.size(), 4)
+	assert_eq(second.generator_sites, first.generator_sites)
+	assert_ne(MapGenerator.generate(43).generator_sites, first.generator_sites)
+	randomize()
+
+
+## One straight corridor of 37 tiles (D = 36): the only valid picks are 12, 20, 28 and 36 steps
+## away, which random choice rarely finds, so the shortest-path fallback has to provide them.
+func test_generator_sites_fall_back_to_the_path_to_the_farthest_tile() -> void:
+	var layout := MapLayout.new(Vector2i(39, 3))
+	for x in range(1, 38):
+		layout.tiles[39 + x] = 1
+	layout.rooms = [Rect2i(1, 1, 1, 1)]
+	var rng := RandomNumberGenerator.new()
+	for rng_seed in 20:
+		rng.seed = rng_seed
+		var columns := MapGenerator._pick_far_tiles(layout, rng, 4, 8, 3).map(
+				func(tile: Vector2i) -> int: return tile.x)
+		columns.sort()
+		assert_eq(columns, [13, 21, 29, 37], "rng seed %d" % rng_seed)

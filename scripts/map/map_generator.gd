@@ -18,6 +18,15 @@ const CAT_OFFSETS: Array[Vector2i] = [
 const ENEMY_SPAWNS := 3
 ## Minimum walking steps between two enemy spawns.
 const ENEMY_SPACING := 6
+## Enemy spawns are at least 1/2 of the farthest walking distance from the start room.
+const ENEMY_DIVISOR := 2
+const GENERATORS := 4
+## Minimum walking steps between two generator sites. The path fallback only fits up to 8.
+const GENERATOR_SPACING := 8
+## Generator sites are at least 1/3 of the farthest walking distance from the start room.
+const GENERATOR_DIVISOR := 3
+## Gives the sites their own RNG, so they do not move when other draws are added or removed.
+const GENERATOR_SALT := 0x67656E
 
 
 static func generate(map_seed: int) -> MapLayout:
@@ -30,6 +39,10 @@ static func generate(map_seed: int) -> MapLayout:
 	for offset in CAT_OFFSETS:
 		layout.cat_spawns.append(layout.rooms[0].position + offset)
 	_pick_enemy_spawns(layout, rng)
+	var site_rng := RandomNumberGenerator.new()
+	site_rng.seed = map_seed ^ GENERATOR_SALT
+	layout.generator_sites = _pick_far_tiles(
+			layout, site_rng, GENERATORS, GENERATOR_SPACING, GENERATOR_DIVISOR)
 	return layout
 
 
@@ -127,8 +140,14 @@ static func _carve(layout: MapLayout, rect: Rect2i) -> void:
 			layout.tiles[y * layout.size.x + x] = 1
 
 
-## Random tiles at least half of the farthest walking distance from the start room.
 static func _pick_enemy_spawns(layout: MapLayout, rng: RandomNumberGenerator) -> void:
+	layout.enemy_spawns = _pick_far_tiles(layout, rng, ENEMY_SPAWNS, ENEMY_SPACING, ENEMY_DIVISOR)
+
+
+## `count` random tiles at least `spacing` walking steps apart, each at least 1/`divisor` of the
+## farthest walking distance from the start room.
+static func _pick_far_tiles(layout: MapLayout, rng: RandomNumberGenerator,
+		count: int, spacing: int, divisor: int) -> Array[Vector2i]:
 	var from_start := layout.distances_from(layout.rooms[0].get_center())
 	var steps_to := func(tile: Vector2i) -> int: return from_start[tile.y * layout.size.x + tile.x]
 	var cells := layout.walkable_cells()
@@ -137,29 +156,34 @@ static func _pick_enemy_spawns(layout: MapLayout, rng: RandomNumberGenerator) ->
 		if steps_to.call(tile) > steps_to.call(farthest):
 			farthest = tile
 	var candidates := cells.filter(func(tile: Vector2i) -> bool:
-		return steps_to.call(tile) * 2 >= steps_to.call(farthest))
-	while layout.enemy_spawns.size() < ENEMY_SPAWNS and not candidates.is_empty():
+		return steps_to.call(tile) * divisor >= steps_to.call(farthest))
+	var picked: Array[Vector2i] = []
+	while picked.size() < count and not candidates.is_empty():
 		var chosen := _pick(candidates, rng)
-		layout.enemy_spawns.append(chosen)
+		picked.append(chosen)
 		var from_chosen := layout.distances_from(chosen)
 		candidates = candidates.filter(func(tile: Vector2i) -> bool:
-			return from_chosen[tile.y * layout.size.x + tile.x] >= ENEMY_SPACING)
-	if layout.enemy_spawns.size() < ENEMY_SPAWNS:
-		_spawn_along_path(layout, farthest, steps_to)
+			return from_chosen[tile.y * layout.size.x + tile.x] >= spacing)
+	if picked.size() < count:
+		return _tiles_along_path(layout, farthest, steps_to, count, spacing)
+	return picked
 
 
-## Fallback: tiles every ENEMY_SPACING steps back along one shortest path from the farthest tile.
-static func _spawn_along_path(layout: MapLayout, farthest: Vector2i, steps_to: Callable) -> void:
-	layout.enemy_spawns.clear()
+## Fallback: tiles every `spacing` steps back along one shortest path from the farthest tile,
+## which must be at least (`count` - 1) * `spacing` steps from the start room.
+static func _tiles_along_path(layout: MapLayout, farthest: Vector2i, steps_to: Callable,
+		count: int, spacing: int) -> Array[Vector2i]:
+	var picked: Array[Vector2i] = []
 	var tile := farthest
-	while layout.enemy_spawns.size() < ENEMY_SPAWNS:
-		if (steps_to.call(farthest) - steps_to.call(tile)) % ENEMY_SPACING == 0:
-			layout.enemy_spawns.append(tile)
+	while picked.size() < count:
+		if (steps_to.call(farthest) - steps_to.call(tile)) % spacing == 0:
+			picked.append(tile)
 		for offset in MapLayout.NEIGHBOURS:
 			var next := tile + offset
 			if layout.is_walkable(next) and steps_to.call(next) == steps_to.call(tile) - 1:
 				tile = next
 				break
+	return picked
 
 
 static func _random_cell(rng: RandomNumberGenerator, side: int) -> Vector2i:
