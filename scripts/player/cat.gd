@@ -66,6 +66,8 @@ var _flash: Tween
 
 @onready var health: Health = $Health
 @onready var _visuals: CatVisuals = $Visual
+## The scene's layer, dropped while dead.
+@onready var _alive_layer: int = collision_layer
 
 
 func _ready() -> void:
@@ -101,8 +103,12 @@ func respawn_at(new_position: Vector3, new_life: int) -> void:
 	health.restore()
 
 
-## Flashes on damage only, not when health is restored.
+## Lays a dead cat down and lets others walk through it. Bodies scan by mask, so
+## clearing the layer is enough. Flashes on damage only, not when health is restored.
 func _on_health_changed(current: int, maximum: int) -> void:
+	var dead := current <= 0
+	_visuals.set_down(dead)
+	collision_layer = 0 if dead else _alive_layer
 	if current >= maximum:
 		return
 	if _flash != null:

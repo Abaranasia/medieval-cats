@@ -39,11 +39,11 @@ Every code task: RED (fails on an assertion, not a parse error; stub new symbols
 
 Branch from updated `main`.
 
-- [ ] 2.1 [P] RED then GREEN: `CatVisuals.set_down()` in `cat_visuals.gd` (-90° Z, offset `(-0.7, 0.34, 0)`, cancels swing, `_process` returns early); tests in `test_cat_health.gd`/`test_cat_swing.gd`: no mesh below floor, upright after restore. [Corpse pose]
-- [ ] 2.2 [P] RED then GREEN: `scripts/ui/respawn_countdown.gd`, `scenes/ui/respawn_countdown.tscn`, `test/unit/test_respawn_countdown.gd`: centered "Respawning in N", 5.0/4.0/-3 show 5/4/1, hides on restore, restarts on second death, `MOUSE_FILTER_IGNORE`. [Respawn countdown]
-- [ ] 2.3 RED then GREEN in `cat.gd`: `_on_health_changed` calls `set_down` before the full-health return; `collision_layer` 0 when dead, scene value on restore; `test_move` tests blocked/free/blocked. [Corpse does not block]
-- [ ] 2.4 RED: arena countdown resolves (`test_player_spawner.gd`); set `countdown` in the spawner helpers there and in `test_client_authority.gd`.
-- [ ] 2.5 GREEN: `@export var countdown` in `player_spawner.gd` (`push_error` if missing), call `track()` for the local cat only; instance in `scenes/levels/test_arena.tscn` with `node_paths`.
-- [ ] 2.6 Loopback: client copy of the corpse matches and stands up; client death shows only the client's countdown. [Death is visible everywhere, Default delay]
-- [ ] 2.7 Run `bash tools/run_tests.sh`; confirm diff is within 800 lines.
+- [x] 2.1 [P] RED then GREEN: `CatVisuals.set_down()` in `cat_visuals.gd` (-90° Z, offset `(-0.7, 0.34, 0)`, cancels swing, `_process` returns early); tests in `test_cat_health.gd`/`test_cat_swing.gd`: no mesh below floor, upright after restore. [Corpse pose]
+- [x] 2.2 [P] RED then GREEN: `scripts/ui/respawn_countdown.gd`, `scenes/ui/respawn_countdown.tscn`, `test/unit/test_respawn_countdown.gd`: centered "Respawning in N", 5.0/4.0/-3 show 5/4/1, hides on restore, restarts on second death, `MOUSE_FILTER_IGNORE`. [Respawn countdown]
+- [x] 2.3 RED then GREEN in `cat.gd`: `_on_health_changed` calls `set_down` before the full-health return; `collision_layer` 0 when dead, scene value on restore; `test_move` tests blocked/free/blocked. [Corpse does not block]
+- [x] 2.4 RED: arena countdown resolves (`test_player_spawner.gd`); set `countdown` in the spawner helpers there and in `test_client_authority.gd`.
+- [x] 2.5 GREEN: `@export var countdown` in `player_spawner.gd` (`push_error` if missing), call `track()` for the local cat only; instance in `scenes/levels/test_arena.tscn` with `node_paths`.
+- [x] 2.6 Loopback: client copy of the corpse matches and stands up; client death shows only the client's countdown. [Death is visible everywhere, Default delay]
+- [x] 2.7 Run `bash tools/run_tests.sh`; confirm diff is within 800 lines.
 - [ ] 2.8 OWNER, manual, 3 windows: every window shows the corpse then the cat standing at spawn; only the dead player sees 5 to 1; walk through corpse; living cats collide; no floor sinking.

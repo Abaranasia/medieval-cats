@@ -8,6 +8,8 @@ const CAT_SCENE := preload("res://scenes/player/cat.tscn")
 ## Parent of the spawn markers; one is chosen by sorted peer-id index.
 @export var spawn_points: Node3D
 @export var camera_rig: CameraRig
+## Bound to the local cat only.
+@export var countdown: RespawnCountdown
 @export var respawn_delay: float = 5.0
 
 
@@ -19,6 +21,8 @@ func _ready() -> void:
 		push_error("PlayerSpawner: spawn_points is unset or empty; cats will spawn at the origin.")
 	if camera_rig == null:
 		push_error("PlayerSpawner: camera_rig is unset; the camera will not follow the local cat.")
+	if countdown == null:
+		push_error("PlayerSpawner: countdown is unset; a dead player will see no respawn countdown.")
 	var players := get_node_or_null(spawn_path)
 	if players == null:
 		push_error("PlayerSpawner: spawn_path does not point to a node.")
@@ -87,8 +91,12 @@ func _on_player_entered(node: Node) -> void:
 	if multiplayer.is_server():
 		# The cat is not ready yet, so its onready health reference is unset.
 		(cat.get_node("Health") as Health).died.connect(_on_cat_died.bind(cat))
-	if camera_rig != null and cat.get_multiplayer_authority() == multiplayer.get_unique_id():
+	if cat.get_multiplayer_authority() != multiplayer.get_unique_id():
+		return
+	if camera_rig != null:
 		camera_rig.follow(cat)
+	if countdown != null:
+		countdown.track(cat.get_node("Health") as Health, respawn_delay)
 
 
 ## Server only.

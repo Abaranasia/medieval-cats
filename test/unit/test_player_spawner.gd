@@ -2,6 +2,7 @@ extends GutTest
 ## Characterizes PlayerSpawner spawn positions and the arena's node wiring.
 
 const ARENA_SCENE := preload("res://scenes/levels/test_arena.tscn")
+const COUNTDOWN_SCENE := preload("res://scenes/ui/respawn_countdown.tscn")
 
 
 func test_spawn_position_is_zero_without_spawn_points() -> void:
@@ -37,6 +38,14 @@ func test_arena_wires_spawner_to_spawn_points_and_camera_rig() -> void:
 	assert_eq(spawner.spawn_points.get_child_count(), NetworkManager.MAX_PLAYERS)
 
 
+func test_arena_wires_spawner_to_the_respawn_countdown() -> void:
+	var arena: Node = autofree(ARENA_SCENE.instantiate())
+	var spawner: PlayerSpawner = arena.get_node("PlayerSpawner")
+
+	assert_true(spawner.countdown is RespawnCountdown)
+	assert_eq(spawner.countdown, arena.get_node_or_null("RespawnCountdown"))
+
+
 func test_spawned_cat_has_server_owned_full_health() -> void:
 	var spawner: PlayerSpawner = autofree(PlayerSpawner.new())
 
@@ -53,7 +62,7 @@ const MARKER := Vector3(3, 0, 4)
 
 
 ## A spawner in the tree; run offline it spawns the cat of peer 1 on its own.
-func _live_spawner() -> PlayerSpawner:
+func _live_spawner(with_countdown: bool = true) -> PlayerSpawner:
 	var level := Node3D.new()
 	var players := Node3D.new()
 	players.name = "Players"
@@ -66,8 +75,13 @@ func _live_spawner() -> PlayerSpawner:
 	spawner.spawn_points = points
 	spawner.camera_rig = rig
 	spawner.spawn_path = NodePath("../Players")
-	for node: Node in [players, points, rig, spawner]:
+	for node: Node in [players, points, rig]:
 		level.add_child(node)
+	if with_countdown:
+		var countdown: RespawnCountdown = COUNTDOWN_SCENE.instantiate()
+		level.add_child(countdown)
+		spawner.countdown = countdown
+	level.add_child(spawner)
 	add_child_autofree(level)
 	await wait_physics_frames(2)
 	return spawner
@@ -138,3 +152,23 @@ func test_disconnecting_while_dead_cancels_the_respawn() -> void:
 
 	assert_false(is_instance_valid(cat))
 	assert_eq(spawner.get_node("../Players").get_child_count(), 0)
+
+
+func test_local_cat_death_starts_the_countdown_at_the_respawn_delay() -> void:
+	var spawner: PlayerSpawner = await _live_spawner()
+	var cat := _local_cat(spawner)
+	assert_false(spawner.countdown.visible)
+
+	cat.health.take_damage(100)
+
+	assert_true(spawner.countdown.visible)
+	assert_eq((spawner.countdown.get_node("Label") as Label).text, "Respawning in 5")
+
+
+func test_a_missing_countdown_is_reported_and_the_cat_still_spawns() -> void:
+	var spawner: PlayerSpawner = await _live_spawner(false)
+
+	_local_cat(spawner).health.take_damage(100)
+
+	assert_push_error("countdown")
+	assert_eq(spawner.get_node("../Players").get_child_count(), 1)

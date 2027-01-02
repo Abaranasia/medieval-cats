@@ -4,6 +4,10 @@ extends Node3D
 ## Rotates hip/shoulder/tail pivots from the parent body's horizontal speed.
 ## Pivots swing around the local X axis (the cat faces +Z).
 
+## Centers the body lying on its side and rests the lower arm on the floor.
+const DOWN_OFFSET := Vector3(-0.7, 0.34, 0.0)
+const DOWN_ROLL := -PI / 2.0
+
 ## Horizontal speed (m/s) at which the walk cycle reaches full amplitude.
 @export var reference_speed: float = 5.0
 ## Walk cycle frequency in cycles per second at reference speed.
@@ -32,6 +36,7 @@ var _phase: float = 0.0
 var _idle_time: float = 0.0
 var _intensity: float = 0.0
 var _swing_left: float = 0.0
+var _down: bool = false
 
 @onready var _body: CharacterBody3D = get_parent() as CharacterBody3D
 @onready var _hip_left: Node3D = $HipLeft
@@ -49,7 +54,18 @@ func is_swinging() -> bool:
 	return _swing_left > 0.0
 
 
+## Snaps to the corpse pose, limbs as they are, or back to standing.
+func set_down(down: bool) -> void:
+	_down = down
+	rotation.z = DOWN_ROLL if down else 0.0
+	position = DOWN_OFFSET if down else Vector3.ZERO
+	if down:
+		_swing_left = 0.0
+
+
 func _process(delta: float) -> void:
+	if _down:
+		return
 	var speed: float = Vector2(_body.velocity.x, _body.velocity.z).length()
 	var target: float = clampf(speed / reference_speed, 0.0, 1.0)
 	_intensity = lerpf(_intensity, target, 1.0 - exp(-blend_speed * delta))
