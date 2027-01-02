@@ -3,6 +3,7 @@ extends Node3D
 ## Level root: builds the map of one seed into the scene.
 
 const GENERATOR_SCENE := preload("res://scenes/enemy/enemy_generator.tscn")
+const PICKUP_SCENE := preload("res://scenes/pickups/healing_pickup.tscn")
 
 ## Seed used when the level is opened outside a game.
 @export var standalone_seed: int = 1
@@ -21,6 +22,7 @@ func _enter_tree() -> void:
 	layout = MapGenerator.generate(map_seed)
 	MapBuilder.build(layout, $Geometry, $SpawnPoints)
 	_build_generators()
+	_build_pickups()
 	if multiplayer.is_server():
 		($EnemySpawner as EnemySpawner).navigator = MapNavigator.new(layout)
 	print("[map] ", describe())
@@ -34,6 +36,15 @@ func _build_generators() -> void:
 		generator.index = i
 		generator.position = layout.cell_to_world(layout.generator_sites[i])
 		$Generators.add_child(generator)
+
+
+## Built like the generators: equal paths on every peer.
+func _build_pickups() -> void:
+	for i in layout.healing_sites.size():
+		var pickup := PICKUP_SCENE.instantiate() as HealingPickup
+		pickup.name = "Pickup%d" % i
+		pickup.position = layout.cell_to_world(layout.healing_sites[i])
+		$Pickups.add_child(pickup)
 
 
 ## Two windows on the same map report the same line.

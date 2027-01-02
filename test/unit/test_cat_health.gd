@@ -230,3 +230,19 @@ func test_death_lays_the_cat_down_and_restore_stands_it_up() -> void:
 
 	cat.health.restore()
 	assert_eq(visuals.rotation.z, 0.0)
+
+
+func test_partial_heal_updates_the_label_without_flashing_and_later_damage_flashes() -> void:
+	var cat := _cat()
+	var base: Color = _fur(cat).albedo_color
+	cat.health.take_damage(70)
+	await wait_seconds(0.4)
+
+	cat.health.heal(40)
+
+	assert_eq((cat.get_node("HealthLabel") as Label3D).text, "70")
+	assert_eq(_fur(cat).albedo_color, base)
+
+	cat.health.take_damage(5)
+
+	assert_eq(_fur(cat).albedo_color, Cat.FLASH_COLOR)
