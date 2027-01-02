@@ -91,8 +91,9 @@ func test_respawn_moves_the_cat_and_restores_full_health() -> void:
 	var cat := _local_cat(spawner)
 	_kill_far_away(cat)
 
-	spawner._respawn_cat(1, Vector3(5, 0, 6))
+	spawner._respawn_cat(1, Vector3(5, 0, 6), 3)
 
+	assert_eq(cat.life, 3)
 	assert_eq(cat.position, Vector3(5, 0, 6))
 	assert_eq(cat.sync_position, Vector3(5, 0, 6))
 	assert_eq(cat.velocity, Vector3.ZERO)
@@ -104,7 +105,7 @@ func test_respawning_a_missing_cat_is_harmless() -> void:
 	var cat := _local_cat(spawner)
 	var before := cat.position
 
-	spawner._respawn_cat(99, Vector3(5, 0, 6))
+	spawner._respawn_cat(99, Vector3(5, 0, 6), 1)
 
 	assert_eq(cat.position, before)
 	assert_eq(spawner.get_node("../Players").get_child_count(), 1)
@@ -122,6 +123,7 @@ func test_dead_cat_returns_to_its_spawn_point_after_the_delay() -> void:
 
 	assert_eq(cat.health.current, 100)
 	assert_eq(cat.position, MARKER)
+	assert_eq(cat.life, 1)
 
 
 func test_disconnecting_while_dead_cancels_the_respawn() -> void:

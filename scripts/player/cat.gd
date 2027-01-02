@@ -39,9 +39,21 @@ var spawn_position: Vector3 = Vector3.ZERO
 ## Extra reach the server grants for latency (meters).
 @export var range_tolerance: float = 1.5
 
-## Replicated by the MultiplayerSynchronizer (owner writes, remotes read).
+## Which life this is, counted from spawn; assigned by the server on respawn.
+var life: int = 0
+## Last accepted position; it travels inside sync_life_position.
 var sync_position: Vector3 = Vector3.ZERO
+## Replicated by the MultiplayerSynchronizer (owner writes, remotes read).
 var sync_yaw: float = 0.0
+## Replicated position (xyz) tagged with its life (w), as one value so they cannot
+## arrive apart. A position from another life is dropped. Replicate it ALWAYS: one
+## dropped while the respawn is still in flight has to be sent again.
+var sync_life_position: Vector4:
+	get:
+		return Vector4(sync_position.x, sync_position.y, sync_position.z, life)
+	set(value):
+		if value.w == float(life):
+			sync_position = Vector3(value.x, value.y, value.z)
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _is_owner: bool = true
@@ -77,6 +89,16 @@ func _apply_fur_color() -> void:
 	for node in find_children("*", "MeshInstance3D", true, false):
 		if not node.is_in_group("no_fur"):
 			(node as MeshInstance3D).material_override = _fur
+
+
+## Starts the next life at the given place. Called on every peer, so no peer keeps
+## using the death position.
+func respawn_at(new_position: Vector3, new_life: int) -> void:
+	life = new_life
+	position = new_position
+	sync_position = new_position
+	velocity = Vector3.ZERO
+	health.restore()
 
 
 ## Flashes on damage only, not when health is restored.
