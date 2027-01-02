@@ -12,8 +12,6 @@ var tiles: PackedByteArray
 var rooms: Array[Rect2i] = []
 ## Tiles in the start room.
 var cat_spawns: Array[Vector2i] = []
-## Tiles far from the start room.
-var enemy_spawns: Array[Vector2i] = []
 ## Tiles where the enemy generators stand.
 var generator_sites: Array[Vector2i] = []
 

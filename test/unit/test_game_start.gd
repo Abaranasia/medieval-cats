@@ -138,6 +138,6 @@ func test_the_servers_enemies_spawn_with_a_route_finder() -> void:
 	var level := await _session_level(7)
 
 	var enemies := level.get_node("Enemies").get_children()
-	assert_eq(enemies.size(), 3)
+	assert_eq(enemies.size(), MapGenerator.GENERATORS)
 	for enemy: Enemy in enemies:
 		assert_not_null(enemy.navigator)

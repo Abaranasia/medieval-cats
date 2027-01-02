@@ -15,11 +15,6 @@ const CAT_OFFSETS: Array[Vector2i] = [
 	Vector2i(0, 1), Vector2i(2, 1), Vector2i(4, 1),
 	Vector2i(0, 3), Vector2i(2, 3), Vector2i(4, 3),
 ]
-const ENEMY_SPAWNS := 3
-## Minimum walking steps between two enemy spawns.
-const ENEMY_SPACING := 6
-## Enemy spawns are at least 1/2 of the farthest walking distance from the start room.
-const ENEMY_DIVISOR := 2
 const GENERATORS := 4
 ## Minimum walking steps between two generator sites. The path fallback only fits up to 8.
 const GENERATOR_SPACING := 8
@@ -38,7 +33,6 @@ static func generate(map_seed: int) -> MapLayout:
 	_add_loops(layout, rng)
 	for offset in CAT_OFFSETS:
 		layout.cat_spawns.append(layout.rooms[0].position + offset)
-	_pick_enemy_spawns(layout, rng)
 	var site_rng := RandomNumberGenerator.new()
 	site_rng.seed = map_seed ^ GENERATOR_SALT
 	layout.generator_sites = _pick_far_tiles(
@@ -138,10 +132,6 @@ static func _carve(layout: MapLayout, rect: Rect2i) -> void:
 	for y in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
 			layout.tiles[y * layout.size.x + x] = 1
-
-
-static func _pick_enemy_spawns(layout: MapLayout, rng: RandomNumberGenerator) -> void:
-	layout.enemy_spawns = _pick_far_tiles(layout, rng, ENEMY_SPAWNS, ENEMY_SPACING, ENEMY_DIVISOR)
 
 
 ## `count` random tiles at least `spacing` walking steps apart, each at least 1/`divisor` of the

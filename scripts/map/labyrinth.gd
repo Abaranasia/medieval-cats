@@ -19,7 +19,7 @@ func _enter_tree() -> void:
 	var offline := NetworkManager.state == NetworkManager.State.OFFLINE
 	map_seed = standalone_seed if offline else NetworkManager.map_seed
 	layout = MapGenerator.generate(map_seed)
-	MapBuilder.build(layout, $Geometry, $SpawnPoints, $EnemySpawnPoints)
+	MapBuilder.build(layout, $Geometry, $SpawnPoints)
 	_build_generators()
 	if multiplayer.is_server():
 		($EnemySpawner as EnemySpawner).navigator = MapNavigator.new(layout)
