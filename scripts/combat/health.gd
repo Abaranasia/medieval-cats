@@ -26,6 +26,12 @@ func take_damage(amount: int) -> void:
 	_apply_health.rpc(maxi(current - amount, 0))
 
 
+## Local only: every peer calls it from the server's respawn RPC.
+func restore() -> void:
+	current = maximum
+	changed.emit(current, maximum)
+
+
 @rpc("authority", "call_local", "reliable")
 func _apply_health(value: int) -> void:
 	current = value

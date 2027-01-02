@@ -15,6 +15,7 @@ func _enemy(max_health: int = 75) -> Enemy:
 func _cat(at: Vector3) -> Cat:
 	var cat: Cat = CAT_SCENE.instantiate()
 	cat.position = at
+	(cat.get_node("Health") as Health).setup(100)
 	add_child_autofree(cat)
 	cat.set_physics_process(false) # Keeps the target where the test put it.
 	return cat
@@ -83,4 +84,109 @@ func test_replicates_position_and_yaw_at_20_hz() -> void:
 	var sync: MultiplayerSynchronizer = _enemy().get_node("MultiplayerSynchronizer")
 
 	assert_eq(sync.replication_interval, 0.05)
-	assert_eq(sync.replication_config.get_properties(), [NodePath(".:sync_position"), NodePath(".:sync_yaw")] as Array[NodePath])
+	var config := sync.replication_config
+	assert_eq(config.get_properties(), [NodePath(".:sync_position"), NodePath(".:sync_yaw"), NodePath(".:sync_windup")] as Array[NodePath])
+	assert_eq(config.property_get_replication_mode(NodePath(".:sync_windup")), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+
+
+## An enemy driven by hand, so each tick lasts exactly what the test says.
+func _striker() -> Enemy:
+	var enemy := _enemy()
+	enemy.set_physics_process(false)
+	return enemy
+
+
+func _tint(enemy: Enemy) -> Color:
+	return ((enemy.get_node("Body") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
+
+
+func test_tints_during_the_windup_and_strikes_once_when_it_ends() -> void:
+	var cat := _cat(Vector3(1.0, 0, 0))
+	var enemy := _striker()
+	var base := _tint(enemy)
+
+	enemy._simulate(0.25)
+	assert_true(enemy.sync_windup)
+	assert_eq(_tint(enemy), Enemy.WINDUP_COLOR)
+	enemy._simulate(0.25)
+	assert_eq(cat.health.current, 100)
+
+	enemy._simulate(0.25)
+	assert_eq(cat.health.current, 80)
+	assert_false(enemy.sync_windup)
+	assert_eq(_tint(enemy), base)
+
+	enemy._simulate(0.25)
+	assert_eq(cat.health.current, 80)
+
+
+func test_keeps_the_cat_locked_at_windup_start() -> void:
+	var locked := _cat(Vector3(1.2, 0, 0))
+	var closer := _cat(Vector3(5.0, 0, 0))
+	var enemy := _striker()
+	enemy._simulate(0.25)
+
+	closer.sync_position = Vector3(0.5, 0, 0)
+	enemy._simulate(0.5)
+
+	assert_eq(locked.health.current, 80)
+	assert_eq(closer.health.current, 100)
+
+
+func test_walking_out_of_reach_dodges_the_strike() -> void:
+	var cat := _cat(Vector3(1.0, 0, 0))
+	var enemy := _striker()
+	enemy._simulate(0.25)
+
+	cat.sync_position = Vector3(2.5, 0, 0)
+	enemy._simulate(0.5)
+
+	assert_eq(cat.health.current, 100)
+	assert_false(enemy.sync_windup)
+
+
+func test_dying_during_the_windup_cancels_the_strike() -> void:
+	var cat := _cat(Vector3(1.0, 0, 0))
+	var enemy := _striker()
+	enemy._simulate(0.25)
+
+	enemy.health.take_damage(75)
+	enemy._simulate(0.5)
+
+	assert_eq(cat.health.current, 100)
+
+
+func test_locked_cat_disconnecting_is_harmless() -> void:
+	var leaver := _cat(Vector3(1.0, 0, 0))
+	var other := _cat(Vector3(1.2, 0, 0))
+	var enemy := _striker()
+	enemy._simulate(0.25)
+
+	leaver.free()
+	enemy._simulate(0.5)
+
+	assert_eq(other.health.current, 100)
+	assert_false(enemy.sync_windup)
+
+
+func test_locked_cat_queued_for_removal_takes_no_damage() -> void:
+	var leaver := _cat(Vector3(1.0, 0, 0))
+	var enemy := _striker()
+	enemy._simulate(0.25)
+
+	leaver.queue_free()
+	enemy._simulate(0.5)
+
+	assert_eq(leaver.health.current, 100)
+	assert_false(enemy.sync_windup)
+
+
+func test_damage_flash_returns_to_the_windup_tint() -> void:
+	_cat(Vector3(1.0, 0, 0))
+	var enemy := _striker()
+	enemy._simulate(0.25)
+
+	enemy.health.take_damage(5)
+	await wait_seconds(0.4)
+
+	assert_eq(_tint(enemy), Enemy.WINDUP_COLOR)

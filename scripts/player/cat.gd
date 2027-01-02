@@ -13,9 +13,13 @@ const FUR_PALETTE: Array[Color] = [
 	Color(0.25, 0.36, 0.28), # moss green
 ]
 const FUR_ROUGHNESS := 0.9
+const FLASH_COLOR := Color.WHITE
+const FLASH_SECONDS := 0.2
 
 ## Set by the spawn function before the cat enters the tree; identical on every peer.
 var color_index: int = 0
+## Where this cat respawns; set by the spawn function.
+var spawn_position: Vector3 = Vector3.ZERO
 
 @export var move_speed: float = 5.0
 @export var acceleration: float = 30.0
@@ -24,6 +28,7 @@ var color_index: int = 0
 @export var camera_yaw_degrees: float = 45.0
 
 @export_group("Combat")
+@export var max_health: int = 100
 @export var attack_damage: int = 25
 @export var attack_reach: float = 1.8
 ## Half of the swing arc, checked on the attacker's peer only.
@@ -43,7 +48,11 @@ var _is_owner: bool = true
 ## Separate instances: on the host the owner and the server checks run on the same node.
 var _swing_cooldown := SwingCooldown.new()
 var _server_cooldown := SwingCooldown.new()
+var _fur: StandardMaterial3D
+var _fur_color: Color
+var _flash: Tween
 
+@onready var health: Health = $Health
 @onready var _visuals: CatVisuals = $Visual
 
 
@@ -55,17 +64,30 @@ func _ready() -> void:
 	_swing_cooldown.duration = attack_cooldown
 	_server_cooldown.duration = attack_cooldown
 	_apply_fur_color()
+	health.changed.connect(_on_health_changed)
 
 
 ## The scene's fur material is a shared sub-resource, so each cat gets its own
 ## material via material_override to keep colors from bleeding across cats.
 func _apply_fur_color() -> void:
-	var fur := StandardMaterial3D.new()
-	fur.albedo_color = FUR_PALETTE[posmod(color_index, FUR_PALETTE.size())]
-	fur.roughness = FUR_ROUGHNESS
+	_fur = StandardMaterial3D.new()
+	_fur_color = FUR_PALETTE[posmod(color_index, FUR_PALETTE.size())]
+	_fur.albedo_color = _fur_color
+	_fur.roughness = FUR_ROUGHNESS
 	for node in find_children("*", "MeshInstance3D", true, false):
 		if not node.is_in_group("no_fur"):
-			(node as MeshInstance3D).material_override = fur
+			(node as MeshInstance3D).material_override = _fur
+
+
+## Flashes on damage only, not when health is restored.
+func _on_health_changed(current: int, maximum: int) -> void:
+	if current >= maximum:
+		return
+	if _flash != null:
+		_flash.kill()
+	_fur.albedo_color = FLASH_COLOR
+	_flash = create_tween()
+	_flash.tween_property(_fur, "albedo_color", _fur_color, FLASH_SECONDS)
 
 
 func _physics_process(delta: float) -> void:
@@ -82,7 +104,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Owner only: swings if off cooldown and reports the enemies this peer sees in the arc.
 func try_attack() -> void:
-	if not _swing_cooldown.try_use(_now()):
+	if not health.is_alive() or not _swing_cooldown.try_use(_now()):
 		return
 	var half_angle := deg_to_rad(attack_half_angle_degrees)
 	var target_ids := PackedInt32Array()
@@ -95,6 +117,8 @@ func try_attack() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _swing(target_ids: PackedInt32Array) -> void:
+	if not health.is_alive():
+		return
 	_visuals.play_swing()
 	if multiplayer.is_server():
 		_resolve_hits(target_ids)
@@ -118,6 +142,10 @@ func _now() -> float:
 
 
 func _simulate_owner(delta: float) -> void:
+	if not health.is_alive():
+		velocity = Vector3.ZERO
+		return
+
 	var input: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var direction := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, deg_to_rad(camera_yaw_degrees))
 

@@ -51,11 +51,11 @@ Branch from updated `main`.
 
 Branch from updated `main`.
 
-- [ ] 2.1 `enemy_brain.gd` + test: WINDUP/RECOVER, no strike before windup ends. (E3)
-- [ ] 2.2 `enemy.gd`, `enemy.tscn` + test: target locked at windup, tint flag, hit decided at end; escape or enemy death means no damage. A locked target that disconnects is checked with `is_instance_valid`: no host crash, no damage. (E3)
-- [ ] 2.3 `cat.tscn`, `player_spawner.gd` + `test_player_spawner.gd`: `Health` 100, authority 1 after recursive call, `setup`, label, flash. (C3)
-- [ ] 2.4 `health.gd`, `cat.gd`, `enemy.gd` + `test/unit/test_cat_health.gd`: `restore()`; dead cat cannot move, swing (client and server), be damaged or targeted. (C4, E2)
-- [ ] 2.5 `player_spawner.gd` + test: 5 s timer, `_respawn_cat` RPC to spawn point, full health; missing cat harmless. The RPC sets `position` and `sync_position` on every peer so remotes and the server never use the stale death position. (C4)
-- [ ] 2.6 Run tests; check diff size.
+- [x] 2.1 `enemy_brain.gd` + test: WINDUP/RECOVER, no strike before windup ends. (E3)
+- [x] 2.2 `enemy.gd`, `enemy.tscn` + test: target locked at windup, tint flag, hit decided at end; escape or enemy death means no damage. A locked target that disconnects is checked with `is_instance_valid`: no host crash, no damage. (E3)
+- [x] 2.3 `cat.tscn`, `player_spawner.gd` + `test_player_spawner.gd`: `Health` 100, authority 1 after recursive call, `setup`, label, flash. (C3)
+- [x] 2.4 `health.gd`, `cat.gd`, `enemy.gd` + `test/unit/test_cat_health.gd`: `restore()`; dead cat cannot move, swing (client and server), be damaged or targeted. (C4, E2)
+- [x] 2.5 `player_spawner.gd` + test: 5 s timer, `_respawn_cat` RPC to spawn point, full health; missing cat harmless. The RPC sets `position` and `sync_position` on every peer so remotes and the server never use the stale death position. (C4)
+- [x] 2.6 Run tests; check diff size.
 - [ ] 2.7 Manual, 3 instances: tint visible everywhere; dodging by walking away; all cats dead respawn independently; client disconnects while dead without errors. (C4, E3, N1)
 - [ ] 2.8 Manual, 2 machines (LAN/VPN): hit feel. (C2, E3)
