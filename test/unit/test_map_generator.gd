@@ -306,3 +306,42 @@ func test_generator_sites_repeat_across_100_seeds() -> void:
 		if first.size() != 4 or MapGenerator.generate(map_seed).generator_sites != first:
 			differing.append(map_seed)
 	assert_eq(differing, [] as Array[int])
+
+
+func _has_healing_sites(layout: MapLayout) -> bool:
+	var sites := layout.healing_sites
+	if sites.size() != 4:
+		return false
+	for i in sites.size():
+		var tile := sites[i]
+		if not layout.is_walkable(tile) or layout.rooms[0].has_point(tile) or tile in layout.generator_sites:
+			return false
+		var from_site := layout.distances_from(tile)
+		for j in i:
+			if from_site[sites[j].y * layout.size.x + sites[j].x] < 8:
+				return false
+	return true
+
+
+func test_every_map_has_four_spread_healing_sites_off_the_start_room_and_generators() -> void:
+	assert_eq(_seeds_failing(_has_healing_sites), [] as Array[int])
+
+
+## One pick rules out at most 113 tiles, so 356 candidates can never run out before the fourth.
+func test_every_map_leaves_enough_healing_candidates_for_four_picks() -> void:
+	assert_eq(_seeds_failing(func(layout: MapLayout) -> bool:
+		return layout.walkable_cells().filter(func(tile: Vector2i) -> bool:
+			return not layout.rooms[0].has_point(tile) and tile not in layout.generator_sites).size() >= 356
+	), [] as Array[int])
+
+
+func test_the_same_seed_repeats_the_healing_sites_whatever_the_global_rng_does() -> void:
+	seed(1)
+	var first := MapGenerator.generate(42)
+	seed(2)
+	randi()
+	var second := MapGenerator.generate(42)
+	assert_eq(first.healing_sites.size(), 4)
+	assert_eq(second.healing_sites, first.healing_sites)
+	assert_ne(MapGenerator.generate(43).healing_sites, first.healing_sites)
+	randomize()

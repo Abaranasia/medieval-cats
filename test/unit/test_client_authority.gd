@@ -7,6 +7,7 @@ const CAT_SCENE := preload("res://scenes/player/cat.tscn")
 const GENERATOR_SCENE := preload("res://scenes/enemy/enemy_generator.tscn")
 const COUNTDOWN_SCENE := preload("res://scenes/ui/respawn_countdown.tscn")
 const OBJECTIVE_SCENE := preload("res://scenes/ui/level_objective.tscn")
+const PICKUP_SCENE := preload("res://scenes/pickups/healing_pickup.tscn")
 const PORT := 47813
 
 var _host: Node3D
@@ -412,3 +413,41 @@ func test_client_death_shows_only_the_clients_countdown() -> void:
 
 func test_host_death_shows_only_the_hosts_countdown() -> void:
 	await _assert_only_the_owner_sees_the_countdown(1)
+
+
+## A pickup on both branches. The two copies of the cat stay together, since both are in the
+## "cats" group: the host's is first in the tree and wins the tie.
+func test_pickup_use_and_return_reach_the_client_which_cannot_drive_it() -> void:
+	var pickups: Array[HealingPickup] = []
+	var cats: Array[Cat] = []
+	for branch: Node3D in [_host, _client]:
+		var pickup: HealingPickup = PICKUP_SCENE.instantiate()
+		pickup.name = "Pickup0"
+		pickup.position = Vector3(5, 0, 5)
+		pickup.return_delay = 0.6
+		branch.add_child(pickup)
+		pickups.append(pickup)
+		cats.append(branch.get_node("Cat") as Cat)
+	var state := func() -> Array:
+		return [cats[0].health.current, cats[1].health.current, pickups[0].visible, pickups[1].visible]
+	cats[0].health.take_damage(70)
+	await wait_seconds(0.2)
+
+	cats[1].health.heal(40)
+	pickups[1]._set_available.rpc_id(1, false)
+	await wait_seconds(0.3)
+
+	assert_eq(state.call(), [30, 30, true, true])
+	assert_engine_error("_set_available")
+
+	for cat in cats:
+		_place(cat, pickups[0].position)
+	await wait_seconds(0.3)
+
+	assert_eq(state.call(), [70, 70, false, false])
+
+	for cat in cats:
+		_place(cat, Vector3.ZERO)
+	await wait_seconds(0.6)
+
+	assert_eq(state.call(), [70, 70, true, true])

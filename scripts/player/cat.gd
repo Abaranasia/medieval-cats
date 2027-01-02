@@ -63,6 +63,8 @@ var _server_cooldown := SwingCooldown.new()
 var _fur: StandardMaterial3D
 var _fur_color: Color
 var _flash: Tween
+## Health at the last change, to tell damage from healing.
+var _last_health: int
 
 @onready var health: Health = $Health
 @onready var _visuals: CatVisuals = $Visual
@@ -78,6 +80,7 @@ func _ready() -> void:
 	_swing_cooldown.duration = attack_cooldown
 	_server_cooldown.duration = attack_cooldown
 	_apply_fur_color()
+	_last_health = health.current
 	health.changed.connect(_on_health_changed)
 
 
@@ -104,12 +107,14 @@ func respawn_at(new_position: Vector3, new_life: int) -> void:
 
 
 ## Lays a dead cat down and lets others walk through it. Bodies scan by mask, so
-## clearing the layer is enough. Flashes on damage only, not when health is restored.
-func _on_health_changed(current: int, maximum: int) -> void:
+## clearing the layer is enough. Flashes on damage only, not on a heal or a restore.
+func _on_health_changed(current: int, _maximum: int) -> void:
 	var dead := current <= 0
 	_visuals.set_down(dead)
 	collision_layer = 0 if dead else _alive_layer
-	if current >= maximum:
+	var damaged := current < _last_health
+	_last_health = current
+	if not damaged:
 		return
 	if _flash != null:
 		_flash.kill()

@@ -39,6 +39,8 @@ shadow_enabled = true
 
 [node name="Enemies" type="Node3D" parent="."]
 
+[node name="Pickups" type="Node3D" parent="."]
+
 [node name="CameraRig" type="Node3D" parent="."]
 transform = Transform3D(0.7071068, 0, 0.7071068, 0, 1, 0, -0.7071068, 0, 0.7071068, 0, 0, 0)
 script = ExtResource("2_rig")

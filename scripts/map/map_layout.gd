@@ -14,6 +14,8 @@ var rooms: Array[Rect2i] = []
 var cat_spawns: Array[Vector2i] = []
 ## Tiles where the enemy generators stand.
 var generator_sites: Array[Vector2i] = []
+## Tiles where the healing pickups lie.
+var healing_sites: Array[Vector2i] = []
 
 
 ## Starts as solid wall.

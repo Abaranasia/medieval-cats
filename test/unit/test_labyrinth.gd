@@ -147,3 +147,44 @@ func test_each_generator_site_gets_a_full_health_generator() -> void:
 			assert_eq(generator.hit_id, -1 - i)
 			assert_eq((generator.get_node("HealthLabel") as Label3D).text, "150")
 		level.free() # Before the next one, whose bodies must not overlap these.
+
+
+func test_each_healing_site_gets_a_pickup_that_glows_above_the_walls() -> void:
+	var level: Labyrinth = await _run_level(7)
+	if level == null:
+		return
+	for i in MapGenerator.HEALING_SITES:
+		var pickup := level.get_node_or_null("Pickups/Pickup%d" % i) as HealingPickup
+		assert_not_null(pickup, "pickup %d" % i)
+		if pickup == null:
+			continue
+		assert_eq(pickup.position, level.layout.cell_to_world(level.layout.healing_sites[i]))
+		var glow := pickup.get_node_or_null("Glow") as MeshInstance3D
+		assert_not_null(glow)
+		if glow != null:
+			assert_gt((glow.transform * glow.get_aabb()).position.y, MapBuilder.WALL_HEIGHT)
+		assert_eq(pickup.find_children("*", "CollisionObject3D", true, false), [] as Array[Node])
+
+
+func test_pickups_keep_healing_after_victory() -> void:
+	var level: Labyrinth = await _run_level(7)
+	if level == null:
+		return
+	for generator: EnemyGenerator in level.get_node("Generators").get_children():
+		generator.health.take_damage(generator.max_health)
+	var cat: Cat = level.get_node("Players/1")
+	cat.position = level.layout.cell_to_world(level.layout.healing_sites[0])
+	cat.sync_position = cat.position
+
+	cat.health.take_damage(70)
+	await wait_physics_frames(3)
+
+	assert_eq(cat.health.current, 70)
+
+
+func test_the_test_arena_has_no_pickups() -> void:
+	var arena: Node = autofree((load("res://scenes/levels/test_arena.tscn") as PackedScene).instantiate())
+
+	assert_gt(arena.get_child_count(), 0)
+	assert_eq(arena.find_children("*", "", true, false).filter(
+			func(node: Node) -> bool: return node is HealingPickup), [])

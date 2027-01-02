@@ -22,6 +22,10 @@ const GENERATOR_SPACING := 8
 const GENERATOR_DIVISOR := 3
 ## Gives the sites their own RNG, so they do not move when other draws are added or removed.
 const GENERATOR_SALT := 0x67656E
+## Fixed: at this spacing, random picks are only proven never to run out for up to 4 sites.
+const HEALING_SITES := 4
+const HEALING_SPACING := 8
+const HEALING_SALT := 0x6865616C
 
 
 static func generate(map_seed: int) -> MapLayout:
@@ -37,6 +41,11 @@ static func generate(map_seed: int) -> MapLayout:
 	site_rng.seed = map_seed ^ GENERATOR_SALT
 	layout.generator_sites = _pick_far_tiles(
 			layout, site_rng, GENERATORS, GENERATOR_SPACING, GENERATOR_DIVISOR)
+	var healing_rng := RandomNumberGenerator.new()
+	healing_rng.seed = map_seed ^ HEALING_SALT
+	var open_tiles := layout.walkable_cells().filter(func(tile: Vector2i) -> bool:
+		return not layout.rooms[0].has_point(tile) and tile not in layout.generator_sites)
+	layout.healing_sites = _pick_spaced(layout, healing_rng, open_tiles, HEALING_SITES, HEALING_SPACING)
 	return layout
 
 
@@ -147,6 +156,15 @@ static func _pick_far_tiles(layout: MapLayout, rng: RandomNumberGenerator,
 			farthest = tile
 	var candidates := cells.filter(func(tile: Vector2i) -> bool:
 		return steps_to.call(tile) * divisor >= steps_to.call(farthest))
+	var picked := _pick_spaced(layout, rng, candidates, count, spacing)
+	if picked.size() < count:
+		return _tiles_along_path(layout, farthest, steps_to, count, spacing)
+	return picked
+
+
+## Up to `count` random candidates at least `spacing` walking steps apart.
+static func _pick_spaced(layout: MapLayout, rng: RandomNumberGenerator,
+		candidates: Array[Vector2i], count: int, spacing: int) -> Array[Vector2i]:
 	var picked: Array[Vector2i] = []
 	while picked.size() < count and not candidates.is_empty():
 		var chosen := _pick(candidates, rng)
@@ -154,8 +172,6 @@ static func _pick_far_tiles(layout: MapLayout, rng: RandomNumberGenerator,
 		var from_chosen := layout.distances_from(chosen)
 		candidates = candidates.filter(func(tile: Vector2i) -> bool:
 			return from_chosen[tile.y * layout.size.x + tile.x] >= spacing)
-	if picked.size() < count:
-		return _tiles_along_path(layout, farthest, steps_to, count, spacing)
 	return picked
 
 
