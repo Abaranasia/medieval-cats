@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="2_rig"]
 [ext_resource type="Script" path="res://scripts/net/player_spawner.gd" id="3_spawner"]
 [ext_resource type="Script" path="res://scripts/net/enemy_spawner.gd" id="4_enemies"]
+[ext_resource type="PackedScene" path="res://scenes/ui/respawn_countdown.tscn" id="5_countdown"]
 
 [sub_resource type="StandardMaterial3D" id="stone"]
 albedo_color = Color(0.16, 0.15, 0.16, 1)
@@ -168,11 +169,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, -12)
 transform = Transform3D(0.7071068, 0, 0.7071068, 0, 1, 0, -0.7071068, 0, 0.7071068, 0, 0, 0)
 script = ExtResource("2_rig")
 
-[node name="PlayerSpawner" type="MultiplayerSpawner" parent="." node_paths=PackedStringArray("spawn_points", "camera_rig")]
+[node name="RespawnCountdown" parent="." instance=ExtResource("5_countdown")]
+
+[node name="PlayerSpawner" type="MultiplayerSpawner" parent="." node_paths=PackedStringArray("spawn_points", "camera_rig", "countdown")]
 spawn_path = NodePath("../Players")
 script = ExtResource("3_spawner")
 spawn_points = NodePath("../SpawnPoints")
 camera_rig = NodePath("../CameraRig")
+countdown = NodePath("../RespawnCountdown")
 
 [node name="EnemySpawner" type="MultiplayerSpawner" parent="." node_paths=PackedStringArray("spawn_points")]
 spawn_path = NodePath("../Enemies")

@@ -152,3 +152,81 @@ func test_cat_replicates_life_position_yaw_and_velocity_every_interval() -> void
 	for path: NodePath in config.get_properties():
 		assert_eq(config.property_get_replication_mode(path),
 				SceneReplicationConfig.REPLICATION_MODE_ALWAYS, str(path))
+
+
+## World height of the lowest mesh vertex bound under the cat's visual.
+func _lowest_point(cat: Cat) -> float:
+	var lowest := INF
+	for node in cat.get_node("Visual").find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		lowest = minf(lowest, (mesh.global_transform * mesh.get_aabb()).position.y)
+	return lowest
+
+
+func test_down_cat_lies_on_its_side_without_sinking_into_the_floor() -> void:
+	var cat := _cat(Vector3(2, 0, 3))
+	cat.rotation.y = 1.2
+	var visuals: CatVisuals = cat.get_node("Visual")
+
+	visuals.set_down(true)
+
+	assert_almost_eq(visuals.rotation.z, -PI / 2.0, 0.001)
+	assert_almost_eq(visuals.position, Vector3(-0.7, 0.34, 0), Vector3.ONE * 0.001)
+	assert_gt(_lowest_point(cat), -0.001, "no mesh below the floor")
+	assert_lt(_lowest_point(cat), 0.05, "resting on the floor, not floating")
+
+
+## Walking must not animate a corpse, and standing up must give the animation back.
+func test_standing_up_restores_the_upright_animated_pose() -> void:
+	var cat := _cat()
+	var visuals: CatVisuals = cat.get_node("Visual")
+	var hip: Node3D = cat.get_node("Visual/HipLeft")
+	cat.velocity = Vector3(5, 0, 0)
+	visuals.set_down(true)
+
+	visuals._process(0.1)
+
+	assert_eq(hip.rotation.x, 0.0)
+	assert_almost_eq(visuals.position.y, 0.34, 0.001)
+
+	visuals.set_down(false)
+
+	assert_eq(visuals.rotation, Vector3.ZERO)
+	assert_eq(visuals.position, Vector3.ZERO)
+	visuals._process(0.1)
+	assert_ne(hip.rotation.x, 0.0)
+
+
+func test_a_corpse_blocks_no_one_until_it_respawns() -> void:
+	var walker := _cat()
+	var other := _cat(Vector3(1.5, 0, 0))
+	var motion := Vector3(3, 0, 0)
+	await wait_physics_frames(2)
+	assert_true(walker.test_move(walker.global_transform, motion), "living cats collide")
+
+	other.health.take_damage(100)
+	await wait_physics_frames(2)
+
+	assert_eq(other.collision_layer, 0)
+	assert_false(walker.test_move(walker.global_transform, motion), "the corpse is passable")
+
+	other.respawn_at(other.position, 1)
+	await wait_physics_frames(2)
+
+	assert_eq(other.collision_layer, 2)
+	assert_true(walker.test_move(walker.global_transform, motion), "collision returns")
+
+
+## The pose follows health: it appears on death only and clears on restore.
+func test_death_lays_the_cat_down_and_restore_stands_it_up() -> void:
+	var cat := _cat()
+	var visuals: CatVisuals = cat.get_node("Visual")
+
+	cat.health.take_damage(40)
+	assert_eq(visuals.rotation.z, 0.0, "a hurt cat stays upright")
+
+	cat.health.take_damage(60)
+	assert_almost_eq(visuals.rotation.z, -PI / 2.0, 0.001)
+
+	cat.health.restore()
+	assert_eq(visuals.rotation.z, 0.0)

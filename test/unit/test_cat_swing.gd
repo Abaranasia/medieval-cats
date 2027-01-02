@@ -152,3 +152,13 @@ func test_attack_input_swings_the_owned_cat() -> void:
 	cat._unhandled_input(press)
 
 	assert_eq(enemy.health.current, 50)
+
+
+func test_going_down_cancels_the_swing() -> void:
+	var cat := _cat()
+	var visuals: CatVisuals = cat.get_node("Visual")
+	cat.try_attack()
+
+	visuals.set_down(true)
+
+	assert_false(visuals.is_swinging())

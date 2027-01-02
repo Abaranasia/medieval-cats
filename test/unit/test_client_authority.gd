@@ -4,6 +4,7 @@ extends GutTest
 
 const ENEMY_SCENE := preload("res://scenes/enemy/enemy.tscn")
 const CAT_SCENE := preload("res://scenes/player/cat.tscn")
+const COUNTDOWN_SCENE := preload("res://scenes/ui/respawn_countdown.tscn")
 const PORT := 47813
 
 var _host: Node3D
@@ -134,7 +135,10 @@ func _spawn_cats(owner_id: int) -> Array[Cat]:
 		spawner.spawn_points = points
 		spawner.camera_rig = rig
 		spawner.spawn_path = NodePath("..")
-		for node: Node in [points, rig, spawner]:
+		var countdown: RespawnCountdown = COUNTDOWN_SCENE.instantiate()
+		countdown.name = "RespawnCountdown"
+		spawner.countdown = countdown
+		for node: Node in [points, rig, countdown, spawner]:
 			branch.add_child(node)
 	(_host.get_node("PlayerSpawner") as PlayerSpawner).spawn(
 			{"peer_id": owner_id, "position": Vector3(2, 0, 3), "color_index": 1})
@@ -270,3 +274,54 @@ func test_client_owned_cat_keeps_syncing_after_repeated_respawns() -> void:
 
 func test_host_owned_cat_keeps_syncing_after_repeated_respawns() -> void:
 	await _assert_remote_follows_through_respawns(1)
+
+
+func test_client_copy_of_a_corpse_matches_and_stands_up() -> void:
+	var cats: Array[Cat] = await _spawn_client_cats()
+	_spawner(_host).respawn_delay = 60.0
+
+	cats[0].health.take_damage(100)
+	await wait_seconds(0.2)
+
+	for cat: Cat in cats:
+		assert_almost_eq((cat.get_node("Visual") as Node3D).rotation.z, -PI / 2.0, 0.001)
+		assert_eq(cat.collision_layer, 0)
+		assert_eq((cat.get_node("HealthLabel") as Label3D).text, "0")
+
+	_spawner(_host)._respawn(_client_id, Vector3(2, 0, 3))
+	await wait_seconds(0.3)
+
+	for cat: Cat in cats:
+		assert_eq((cat.get_node("Visual") as Node3D).rotation.z, 0.0)
+		assert_eq(cat.collision_layer, 2)
+
+
+## Whether the host's and the client's countdown are showing, in that order.
+func _countdowns_shown() -> Array:
+	return [_host, _client].map(func(branch: Node3D) -> bool:
+		return (branch.get_node("RespawnCountdown") as RespawnCountdown).visible)
+
+
+func _assert_only_the_owner_sees_the_countdown(owner_id: int) -> void:
+	var cats: Array[Cat] = await _spawn_cats(owner_id)
+	_spawner(_host).respawn_delay = 60.0
+
+	cats[0].health.take_damage(100)
+	await wait_seconds(0.2)
+
+	assert_eq(_countdowns_shown(), [owner_id == 1, owner_id != 1])
+	var mine: Node3D = _host if owner_id == 1 else _client
+	assert_eq((mine.get_node("RespawnCountdown/Label") as Label).text, "Respawning in 5")
+
+	_spawner(_host)._respawn(owner_id, Vector3(2, 0, 3))
+	await wait_seconds(0.3)
+
+	assert_eq(_countdowns_shown(), [false, false])
+
+
+func test_client_death_shows_only_the_clients_countdown() -> void:
+	await _assert_only_the_owner_sees_the_countdown(_client_id)
+
+
+func test_host_death_shows_only_the_hosts_countdown() -> void:
+	await _assert_only_the_owner_sees_the_countdown(1)
