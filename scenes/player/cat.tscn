@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/player/cat.gd" id="1_cat"]
 [ext_resource type="Script" path="res://scripts/player/cat_visuals.gd" id="2_visuals"]
+[ext_resource type="Script" path="res://scripts/combat/health.gd" id="3_health"]
+[ext_resource type="Script" path="res://scripts/combat/health_label.gd" id="4_label"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.3
@@ -132,3 +134,13 @@ mesh = SubResource("arm_mesh")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0.36)
 material_override = SubResource("steel")
 mesh = SubResource("sword_mesh")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("3_health")
+
+[node name="HealthLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
+billboard = 1
+no_depth_test = true
+font_size = 48
+script = ExtResource("4_label")

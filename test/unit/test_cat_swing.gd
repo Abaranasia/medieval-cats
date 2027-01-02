@@ -21,6 +21,7 @@ func _enemy(at: Vector3) -> Enemy:
 func _cat(at: Vector3 = Vector3.ZERO) -> Cat:
 	var cat: Cat = CAT_SCENE.instantiate()
 	cat.position = at
+	(cat.get_node("Health") as Health).setup(100)
 	add_child_autofree(cat)
 	cat.set_physics_process(false)
 	return cat

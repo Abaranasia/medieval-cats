@@ -26,6 +26,9 @@ properties/0/replication_mode = 1
 properties/1/path = NodePath(".:sync_yaw")
 properties/1/spawn = false
 properties/1/replication_mode = 1
+properties/2/path = NodePath(".:sync_windup")
+properties/2/spawn = false
+properties/2/replication_mode = 2
 
 [node name="Enemy" type="CharacterBody3D"]
 collision_layer = 4

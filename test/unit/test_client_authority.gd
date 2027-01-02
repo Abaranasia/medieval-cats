@@ -33,6 +33,8 @@ func before_each() -> void:
 		var cat: Cat = CAT_SCENE.instantiate()
 		cat.name = "Cat"
 		cat.set_multiplayer_authority(_client_id)
+		(cat.get_node("Health") as Health).set_multiplayer_authority(1)
+		(cat.get_node("Health") as Health).setup(100)
 		branch.add_child(cat)
 		cat.set_physics_process(false)
 
@@ -40,8 +42,9 @@ func before_each() -> void:
 func after_each() -> void:
 	for branch: Node3D in [_client, _host]:
 		var path := branch.get_path()
-		branch.multiplayer.multiplayer_peer.close()
-		branch.free()
+		var peer := branch.multiplayer.multiplayer_peer
+		branch.free() # Before closing: replicated nodes still send on the way out.
+		peer.close()
 		get_tree().set_multiplayer(null, path)
 
 
@@ -105,3 +108,62 @@ func test_client_enemy_follows_the_host_and_never_simulates() -> void:
 
 	assert_almost_eq(enemy.position.x, 8.0, 0.1)
 	assert_almost_eq(enemy.position.z, 0.0, 0.1)
+
+
+func test_client_sees_the_windup_tint() -> void:
+	(_host.get_node("Enemy") as Enemy).sync_windup = true
+	await wait_seconds(0.3)
+
+	var body: MeshInstance3D = _client.get_node("Enemy/Body")
+	assert_eq((body.material_override as StandardMaterial3D).albedo_color, Enemy.WINDUP_COLOR)
+
+
+## Real spawn through a PlayerSpawner on both branches; the client owns the cat.
+func _spawn_client_cats() -> Array[Cat]:
+	for branch: Node3D in [_host, _client]:
+		var points := Node3D.new()
+		points.add_child(Marker3D.new())
+		var rig := CameraRig.new()
+		var spawner := PlayerSpawner.new()
+		spawner.name = "PlayerSpawner"
+		spawner.spawn_points = points
+		spawner.camera_rig = rig
+		spawner.spawn_path = NodePath("..")
+		for node: Node in [points, rig, spawner]:
+			branch.add_child(node)
+	(_host.get_node("PlayerSpawner") as PlayerSpawner).spawn(
+			{"peer_id": _client_id, "position": Vector3(2, 0, 3), "color_index": 1})
+	await wait_seconds(0.3)
+	var cats: Array[Cat] = []
+	for branch: Node3D in [_host, _client]:
+		var cat: Cat = branch.get_node(str(_client_id))
+		cat.set_physics_process(false)
+		cats.append(cat)
+	return cats
+
+
+func test_cat_death_and_respawn_reach_the_client() -> void:
+	var cats: Array[Cat] = await _spawn_client_cats()
+	(_host.get_node("PlayerSpawner") as PlayerSpawner).respawn_delay = 0.4
+	cats[1].position = Vector3(9, 0, 9)
+
+	cats[0].health.take_damage(100)
+	await wait_seconds(0.2)
+	assert_eq(cats[1].health.current, 0)
+	await wait_seconds(0.5)
+
+	assert_eq(cats[1].health.current, 100)
+	assert_almost_eq(cats[1].position.x, 2.0, 0.01)
+	assert_almost_eq(cats[1].sync_position.z, 3.0, 0.01)
+
+
+func test_client_cannot_respawn_its_own_cat() -> void:
+	var cats: Array[Cat] = await _spawn_client_cats()
+	cats[0].health.take_damage(100)
+	await wait_seconds(0.2)
+
+	(_client.get_node("PlayerSpawner") as PlayerSpawner)._respawn_cat.rpc_id(1, _client_id, Vector3.ZERO)
+	await wait_seconds(0.3)
+
+	assert_eq(cats[0].health.current, 0)
+	assert_engine_error("_respawn_cat")
