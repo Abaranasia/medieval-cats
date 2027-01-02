@@ -4,6 +4,7 @@ extends GutTest
 
 const ENEMY_SCENE := preload("res://scenes/enemy/enemy.tscn")
 const CAT_SCENE := preload("res://scenes/player/cat.tscn")
+const GENERATOR_SCENE := preload("res://scenes/enemy/enemy_generator.tscn")
 const COUNTDOWN_SCENE := preload("res://scenes/ui/respawn_countdown.tscn")
 const PORT := 47813
 
@@ -61,6 +62,38 @@ func _branch(branch_name: String, peer: MultiplayerPeer) -> Node3D:
 
 func _health(branch: Node3D) -> Health:
 	return branch.get_node("Enemy/Health")
+
+
+## Puts a generator on both branches, in the client cat's arc. Returns the host's, then the client's.
+func _add_generators() -> Array[Health]:
+	var healths: Array[Health] = []
+	for branch: Node3D in [_host, _client]:
+		var generator: EnemyGenerator = GENERATOR_SCENE.instantiate()
+		generator.name = "Generator0"
+		generator.position = Vector3(0, 0, 1.2)
+		branch.add_child(generator)
+		healths.append(generator.health)
+	return healths
+
+
+func test_client_swing_damages_a_generator_on_both_peers() -> void:
+	var healths := _add_generators()
+
+	(_client.get_node("Cat") as Cat).try_attack()
+	await wait_seconds(0.3)
+
+	assert_eq([healths[0].current, healths[1].current], [125, 125])
+
+
+func test_client_cannot_damage_or_overwrite_a_generator() -> void:
+	var healths := _add_generators()
+
+	healths[1].take_damage(150)
+	healths[1]._apply_health.rpc_id(1, 0)
+	await wait_seconds(0.3)
+
+	assert_eq([healths[0].current, healths[1].current], [150, 150])
+	assert_engine_error("_apply_health")
 
 
 ## Positive control: the link works, so the rejections below are not vacuous.

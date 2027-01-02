@@ -35,12 +35,12 @@ Order is sequential: PR 1 -> PR 2 -> PR 3, and tasks within a PR. No parallel wr
 
 ## PR 2: Destructible generators (Presence, Health and destruction, combat delta)
 
-- [ ] 2.1 RED `test/unit/test_enemy_generator.gd`: 150 health, six hits destroy it; blocks a cat, not an enemy; destroyed blocks neither and stays as a node.
-- [ ] 2.2 GREEN `scripts/enemy/enemy_generator.gd`, `scenes/enemy/enemy_generator.tscn`: layer 2, mask 0, group `generators`, `Health`, `hit_id`, glow above walls, label, damage flash.
-- [ ] 2.3 RED `test/unit/test_cat_swing.gd`: multi-target swing hits each once, no cats; enemy 0 and generator 0 ids stay separate; out-of-reach, repeated, early and destroyed-target hits rejected.
-- [ ] 2.4 GREEN `scripts/player/cat.gd`: `_sword_targets()` returning an array, `_hit_id()`, both hit loops use it.
-- [ ] 2.5 RED `test/unit/test_labyrinth.gd` and loopback in `test_client_authority.gd`: `Generators/Generator0..3` at sites; client swing lowers health on both peers; client cannot change it directly.
-- [ ] 2.6 GREEN `scripts/map/labyrinth.gd`, `scenes/levels/labyrinth.tscn`: build generators in `_enter_tree()`. Run suite.
+- [x] 2.1 RED `test/unit/test_enemy_generator.gd`: 150 health, six hits destroy it; blocks a cat, not an enemy; destroyed blocks neither and stays as a node.
+- [x] 2.2 GREEN `scripts/enemy/enemy_generator.gd`, `scenes/enemy/enemy_generator.tscn`: layer 2, mask 0, group `generators`, `Health`, `hit_id`, glow above walls, label, damage flash.
+- [x] 2.3 RED `test/unit/test_cat_swing.gd`: multi-target swing hits each once, no cats; enemy 0 and generator 0 ids stay separate; out-of-reach, repeated, early and destroyed-target hits rejected.
+- [x] 2.4 GREEN `scripts/player/cat.gd`: `_sword_targets()` returning an array, `_hit_id()`, both hit loops use it.
+- [x] 2.5 RED `test/unit/test_labyrinth.gd` and loopback in `test_client_authority.gd`: `Generators/Generator0..3` at sites; client swing lowers health on both peers; client cannot change it directly.
+- [x] 2.6 GREEN `scripts/map/labyrinth.gd`, `scenes/levels/labyrinth.tscn`: build generators in `_enter_tree()`. Run suite.
 
 Do not release between PRs 2 and 3: generators have no effect yet.
 

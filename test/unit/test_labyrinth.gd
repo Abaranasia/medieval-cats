@@ -94,3 +94,21 @@ func test_the_level_reports_its_seed_and_checksum() -> void:
 		return
 
 	assert_eq(level.describe(), "seed 1, checksum 1866012420")
+
+
+func test_each_generator_site_gets_a_full_health_generator() -> void:
+	for map_seed: int in [7, 8]:
+		var level: Labyrinth = await _run_level(map_seed)
+		if level == null:
+			return
+		var sites := level.layout.generator_sites
+		assert_eq(sites.size(), 4)
+		for i in sites.size():
+			var generator := level.get_node_or_null("Generators/Generator%d" % i) as EnemyGenerator
+			assert_not_null(generator, "seed %d, generator %d" % [map_seed, i])
+			if generator == null:
+				continue
+			assert_eq(generator.position, level.layout.cell_to_world(sites[i]))
+			assert_eq(generator.hit_id, -1 - i)
+			assert_eq((generator.get_node("HealthLabel") as Label3D).text, "150")
+		level.free() # Before the next one, whose bodies must not overlap these.

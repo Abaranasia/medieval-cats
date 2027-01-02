@@ -3,6 +3,7 @@ extends GutTest
 
 const ENEMY_SCENE := preload("res://scenes/enemy/enemy.tscn")
 const CAT_SCENE := preload("res://scenes/player/cat.tscn")
+const GENERATOR_SCENE := preload("res://scenes/enemy/enemy_generator.tscn")
 
 var _next_id: int = 0
 
@@ -16,6 +17,14 @@ func _enemy(at: Vector3) -> Enemy:
 	add_child_autofree(enemy)
 	enemy.set_physics_process(false)
 	return enemy
+
+
+func _generator(at: Vector3, index: int = 0) -> EnemyGenerator:
+	var generator: EnemyGenerator = GENERATOR_SCENE.instantiate()
+	generator.index = index
+	generator.position = at
+	add_child_autofree(generator)
+	return generator
 
 
 func _cat(at: Vector3 = Vector3.ZERO) -> Cat:
@@ -162,3 +171,46 @@ func test_going_down_cancels_the_swing() -> void:
 	visuals.set_down(true)
 
 	assert_false(visuals.is_swinging())
+
+
+func test_one_swing_hits_each_enemy_and_generator_once_and_no_cat() -> void:
+	var cat := _cat()
+	var other := _cat(Vector3(0, 0, 1.5))
+	var left := _enemy(Vector3(-0.8, 0, 1.0))
+	var right := _enemy(Vector3(0.8, 0, 1.0))
+	var generator := _generator(Vector3(0, 0, 1.2))
+	var behind := _generator(Vector3(0, 0, -1.2), 1)
+
+	cat.try_attack()
+
+	assert_eq([left.health.current, right.health.current], [50, 50])
+	assert_eq([generator.health.current, behind.health.current], [125, 150])
+	assert_eq(other.health.current, 100)
+
+
+func test_enemy_0_and_generator_0_are_hit_only_by_their_own_id() -> void:
+	var enemy := _enemy(Vector3(0, 0, 1.0))
+	enemy.enemy_id = 0
+	var generator := _generator(Vector3(0, 0, 1.0))
+
+	_cat()._swing(PackedInt32Array([0]))
+	assert_eq([enemy.health.current, generator.health.current], [50, 150])
+
+	_cat()._swing(PackedInt32Array([-1]))
+	assert_eq([enemy.health.current, generator.health.current], [50, 125])
+
+
+func test_server_rejects_far_repeated_early_and_destroyed_generator_hits() -> void:
+	var cat := _cat()
+	var far := _generator(Vector3(0, 0, 3.4))
+	var destroyed := _generator(Vector3(0, 0, 1.0), 1)
+	destroyed.health.take_damage(150)
+	var near := _generator(Vector3(0, 0, 1.0), 2)
+	watch_signals(destroyed.health)
+
+	cat._swing(PackedInt32Array([-1, -2, -3, -3]))
+	cat._swing(PackedInt32Array([-3]))
+
+	assert_eq(far.health.current, 150)
+	assert_signal_not_emitted(destroyed.health, "changed")
+	assert_eq(near.health.current, 125)
