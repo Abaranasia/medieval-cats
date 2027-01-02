@@ -2,6 +2,7 @@ extends GutTest
 ## Enemy slots, replacement delay and stats; the offline peer acts as server.
 
 const ARENA_SCENE := preload("res://scenes/levels/test_arena.tscn")
+const GENERATOR_SCENE := preload("res://scenes/enemy/enemy_generator.tscn")
 
 var _enemies: Node3D
 var _spawner: EnemySpawner
@@ -81,6 +82,84 @@ func test_never_exceeds_the_slot_count() -> void:
 	await wait_seconds(0.6)
 
 	assert_eq(_living().size(), 3)
+
+
+## Turns the markers into four generators, as the labyrinth does.
+func _use_generators() -> Array[EnemyGenerator]:
+	var generators: Array[EnemyGenerator] = []
+	var points := _spawner.spawn_points
+	for marker in points.get_children():
+		marker.free()
+	for i in 4:
+		var generator: EnemyGenerator = GENERATOR_SCENE.instantiate()
+		generator.position = Vector3(10 * (i + 1), 0, 0)
+		points.add_child(generator)
+		generators.append(generator)
+	_spawner.slot_count = 4
+	return generators
+
+
+func _positions() -> Array:
+	return _living().map(func(e: Enemy) -> float: return e.position.x)
+
+
+func _kill(enemy: Enemy) -> void:
+	enemy.health.take_damage(9)
+
+
+func test_each_generator_produces_one_enemy_and_its_replacement() -> void:
+	_use_generators()
+	NetworkManager.all_players_ready.emit()
+	assert_eq(_positions(), [10.0, 20.0, 30.0, 40.0])
+
+	_kill(_living()[1])
+	await wait_seconds(0.4)
+
+	assert_eq(_positions(), [10.0, 30.0, 40.0, 20.0])
+	assert_eq((_living()[3] as Enemy).health.current, 9)
+
+
+func test_a_generator_destroyed_during_the_wait_produces_nothing() -> void:
+	var generators := _use_generators()
+	NetworkManager.all_players_ready.emit()
+
+	_kill(_living()[1])
+	generators[1].health.take_damage(150)
+	await wait_seconds(0.4)
+
+	assert_eq(_positions(), [10.0, 30.0, 40.0])
+
+
+func test_a_destroyed_generator_keeps_its_living_enemy_but_never_replaces_it() -> void:
+	var generators := _use_generators()
+	NetworkManager.all_players_ready.emit()
+
+	generators[2].health.take_damage(150)
+	await wait_physics_frames(2)
+	assert_eq(_positions(), [10.0, 20.0, 30.0, 40.0])
+	_kill(_living()[2])
+	await wait_seconds(0.4)
+
+	assert_eq(_positions(), [10.0, 20.0, 40.0])
+
+
+func test_a_generator_destroyed_before_the_start_produces_nothing() -> void:
+	var generators := _use_generators()
+	generators[0].health.take_damage(150)
+
+	NetworkManager.all_players_ready.emit()
+
+	assert_eq(_positions(), [20.0, 30.0, 40.0])
+
+
+func test_clear_enemies_removes_every_enemy_for_good() -> void:
+	NetworkManager.all_players_ready.emit()
+	assert_eq(_living().size(), 3)
+
+	_spawner.clear_enemies()
+	await wait_seconds(0.4)
+
+	assert_eq(_enemies.get_child_count(), 0)
 
 
 func test_arena_wires_the_enemy_spawner() -> void:

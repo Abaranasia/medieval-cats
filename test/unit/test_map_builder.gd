@@ -6,15 +6,13 @@ const ENEMY_SCENE := preload("res://scenes/enemy/enemy.tscn")
 
 var _geometry: Node3D
 var _cats: Node3D
-var _enemies: Node3D
 
 
 ## Builds into fresh parents inside the tree, so bodies can collide with the result.
 func _build(layout: MapLayout) -> void:
 	_geometry = add_child_autofree(Node3D.new())
 	_cats = add_child_autofree(Node3D.new())
-	_enemies = add_child_autofree(Node3D.new())
-	MapBuilder.build(layout, _geometry, _cats, _enemies)
+	MapBuilder.build(layout, _geometry, _cats)
 
 
 ## Every wall shape as [center, size], in any order.
@@ -77,16 +75,13 @@ func test_floor_covers_the_map_with_its_top_at_ground_level() -> void:
 	assert_eq(shape.global_position.y + size.y / 2.0, 0.0)
 
 
-func test_markers_follow_the_spawn_tiles() -> void:
+func test_markers_follow_the_cat_spawn_tiles() -> void:
 	var layout := MapGenerator.generate(3)
 	_build(layout)
-	var positions := func(parent: Node3D) -> Array:
-		return parent.get_children().map(func(marker: Marker3D) -> Vector3: return marker.position)
+	var positions := _cats.get_children().map(func(marker: Marker3D) -> Vector3: return marker.position)
 
-	assert_eq(positions.call(_cats), layout.cat_spawns.map(layout.cell_to_world))
-	assert_eq(positions.call(_enemies), layout.enemy_spawns.map(layout.cell_to_world))
+	assert_eq(positions, layout.cat_spawns.map(layout.cell_to_world))
 	assert_eq(_cats.get_child_count(), 6)
-	assert_eq(_enemies.get_child_count(), 3)
 
 
 func test_a_cat_and_an_enemy_moving_into_a_wall_stop() -> void:

@@ -46,13 +46,13 @@ Do not release between PRs 2 and 3: generators have no effect yet.
 
 ## PR 3: Production and victory (Enemy production, level-objective, enemy and labyrinth deltas)
 
-- [ ] 3.1 RED `test/unit/test_enemy_spawner.gd`: 4 enemies at sites; replacement after 10 s; none if the generator falls before or during the wait; living enemy stays; `clear_enemies()`; arena 3-slot tests unchanged.
-- [ ] 3.2 GREEN `scripts/net/enemy_spawner.gd`: generator-alive check in `_fill_slot`, server-only `clear_enemies()`.
-- [ ] 3.3 RED `test/unit/test_level_objective.gd`: counter drops per generator; `completed` once at the last; zero generators logs, hides, never completes; controls ignore the mouse.
-- [ ] 3.4 GREEN `scripts/ui/level_objective.gd`, `scenes/ui/level_objective.tscn`: counter at top, "Victory" in upper third.
-- [ ] 3.5 RED `test_labyrinth.gd`, `test_map_builder.gd`, `test_map_generator.gd`, `test_client_authority.gd`: wiring, no enemy spawns, sites unmoved, client sees same counter and victory, no enemies return, cats move and respawn.
-- [ ] 3.6 GREEN `labyrinth.gd`, `labyrinth.tscn`: add objective, spawner uses `Generators`, `slot_count = 4`, clear on completion, remove `EnemySpawnPoints`.
-- [ ] 3.7 GREEN `map_generator.gd`, `map_layout.gd`, `map_builder.gd`: remove enemy spawns, markers and obsolete tests. Run suite.
+- [x] 3.1 RED `test/unit/test_enemy_spawner.gd`: 4 enemies at sites; replacement after 10 s; none if the generator falls before or during the wait; living enemy stays; `clear_enemies()`; arena 3-slot tests unchanged.
+- [x] 3.2 GREEN `scripts/net/enemy_spawner.gd`: generator-alive check in `_fill_slot`, server-only `clear_enemies()`.
+- [x] 3.3 RED `test/unit/test_level_objective.gd`: counter drops per generator; `completed` once at the last; zero generators logs, hides, never completes; controls ignore the mouse.
+- [x] 3.4 GREEN `scripts/ui/level_objective.gd`, `scenes/ui/level_objective.tscn`: counter at top, "Victory" in upper third.
+- [x] 3.5 RED `test_labyrinth.gd`, `test_map_builder.gd`, `test_map_generator.gd`, `test_client_authority.gd`: wiring, no enemy spawns, sites unmoved, client sees same counter and victory, no enemies return, cats move and respawn.
+- [x] 3.6 GREEN `labyrinth.gd`, `labyrinth.tscn`: add objective, spawner uses `Generators`, `slot_count = 4`, clear on completion, remove `EnemySpawnPoints`.
+- [x] 3.7 GREEN `map_generator.gd`, `map_layout.gd`, `map_builder.gd`: remove enemy spawns, markers and obsolete tests. Run suite.
 
 ## Manual checks (owner)
 

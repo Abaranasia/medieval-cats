@@ -32,7 +32,7 @@ static func wall_rects(layout: MapLayout) -> Array[Rect2i]:
 	return rects
 
 
-static func build(layout: MapLayout, geometry: Node3D, cats: Node3D, enemies: Node3D) -> void:
+static func build(layout: MapLayout, geometry: Node3D, cats: Node3D) -> void:
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = STONE_COLOR
 	stone.roughness = STONE_ROUGHNESS
@@ -49,7 +49,6 @@ static func build(layout: MapLayout, geometry: Node3D, cats: Node3D, enemies: No
 		_add_box(walls, stone, center + Vector3(0, WALL_HEIGHT / 2.0, 0), Vector3(size.x, WALL_HEIGHT, size.y))
 
 	_add_markers(layout, layout.cat_spawns, cats)
-	_add_markers(layout, layout.enemy_spawns, enemies)
 
 
 static func _add_body(parent: Node3D, body_name: String) -> StaticBody3D:

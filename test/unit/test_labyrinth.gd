@@ -29,7 +29,7 @@ func _in_start_room(level: Labyrinth, point: Vector3) -> bool:
 	return level.layout.rooms[0].has_point(level.layout.world_to_cell(point))
 
 
-func test_level_wires_both_spawners_camera_and_countdown() -> void:
+func test_level_wires_spawners_camera_countdown_and_objective() -> void:
 	var level := _level()
 	if level == null:
 		return
@@ -41,8 +41,15 @@ func test_level_wires_both_spawners_camera_and_countdown() -> void:
 	assert_eq(players.camera_rig, level.get_node("CameraRig"))
 	assert_eq(players.countdown, level.get_node("RespawnCountdown"))
 	assert_eq(players.get_node(players.spawn_path), level.get_node("Players"))
-	assert_eq(enemies.spawn_points, level.get_node("EnemySpawnPoints"))
+	assert_eq(enemies.spawn_points, level.get_node("Generators"))
+	assert_eq(enemies.slot_count, MapGenerator.GENERATORS)
 	assert_eq(enemies.get_node(enemies.spawn_path), level.get_node("Enemies"))
+	assert_null(level.get_node_or_null("EnemySpawnPoints"))
+	var objective := level.get_node_or_null("LevelObjective") as LevelObjective
+	assert_not_null(objective)
+	if objective != null:
+		assert_eq(objective.generators, level.get_node("Generators"))
+		assert_true(objective.completed.is_connected(enemies.clear_enemies))
 
 
 func test_standalone_level_builds_the_map_of_its_seed_before_spawning() -> void:
@@ -54,21 +61,20 @@ func test_standalone_level_builds_the_map_of_its_seed_before_spawning() -> void:
 	assert_eq(level.layout.tiles, expected.tiles)
 	assert_eq(level.get_node("Geometry/Walls").get_child_count(), MapBuilder.wall_rects(expected).size() * 2)
 	assert_eq(level.get_node("SpawnPoints").get_child_count(), NetworkManager.MAX_PLAYERS)
-	assert_eq(level.get_node("EnemySpawnPoints").get_child_count(), 3)
 	assert_push_error_count(0)
 
 
-func test_standalone_level_spawns_one_cat_in_the_start_room_and_three_enemies() -> void:
+func test_standalone_level_spawns_one_cat_in_the_start_room_and_an_enemy_per_generator() -> void:
 	var level: Labyrinth = await _run_level(7)
 	if level == null:
 		return
 
 	assert_eq(level.get_node("Players").get_child_count(), 1)
 	assert_true(_in_start_room(level, (level.get_node("Players/1") as Cat).position))
-	assert_eq(level.get_node("Enemies").get_child_count(), 3)
-	for enemy: Enemy in level.get_node("Enemies").get_children():
-		assert_false(_in_start_room(level, enemy.position))
-		assert_true(level.layout.is_walkable(level.layout.world_to_cell(enemy.position)))
+	var enemies := level.get_node("Enemies").get_children()
+	# They have already walked a little, so compare tiles.
+	assert_eq(enemies.map(func(enemy: Enemy) -> Vector2i: return level.layout.world_to_cell(enemy.position)),
+			level.layout.generator_sites)
 
 
 func test_a_cat_that_died_far_away_respawns_in_the_start_room() -> void:
@@ -77,7 +83,7 @@ func test_a_cat_that_died_far_away_respawns_in_the_start_room() -> void:
 		return
 	(level.get_node("PlayerSpawner") as PlayerSpawner).respawn_delay = 0.2
 	var cat: Cat = level.get_node("Players/1")
-	cat.position = level.layout.cell_to_world(level.layout.enemy_spawns[0])
+	cat.position = level.layout.cell_to_world(level.layout.generator_sites[0])
 	cat.sync_position = cat.position
 	assert_false(_in_start_room(level, cat.position))
 
@@ -86,6 +92,35 @@ func test_a_cat_that_died_far_away_respawns_in_the_start_room() -> void:
 
 	assert_eq(cat.health.current, cat.max_health)
 	assert_true(_in_start_room(level, cat.position))
+
+
+func test_victory_removes_the_enemies_for_good_while_cats_still_move_and_respawn() -> void:
+	var level: Labyrinth = await _run_level(7)
+	if level == null:
+		return
+	var spawner: EnemySpawner = level.get_node("EnemySpawner")
+	spawner.respawn_delay = 0.2
+	(level.get_node("PlayerSpawner") as PlayerSpawner).respawn_delay = 0.2
+	var enemies := level.get_node("Enemies")
+	(enemies.get_child(0) as Enemy).health.take_damage(spawner.enemy_health) # Leaves one pending.
+
+	for generator: EnemyGenerator in level.get_node("Generators").get_children():
+		generator.health.take_damage(generator.max_health)
+	await wait_seconds(0.4)
+
+	assert_eq(enemies.get_child_count(), 0)
+	assert_true((level.get_node("LevelObjective/Victory") as Label).visible)
+	var cat: Cat = level.get_node("Players/1")
+	var before := cat.position
+	cat.set_physics_process(true)
+	Input.action_press("move_right")
+	await wait_physics_frames(15)
+	Input.action_release("move_right")
+	assert_gt(cat.position.distance_to(before), 0.5, "the cat moves")
+
+	cat.health.take_damage(cat.max_health)
+	await wait_seconds(0.4)
+	assert_eq(cat.health.current, cat.max_health)
 
 
 func test_the_level_reports_its_seed_and_checksum() -> void:

@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/net/player_spawner.gd" id="3_spawner"]
 [ext_resource type="Script" path="res://scripts/net/enemy_spawner.gd" id="4_enemies"]
 [ext_resource type="PackedScene" path="res://scenes/ui/respawn_countdown.tscn" id="5_countdown"]
+[ext_resource type="PackedScene" path="res://scenes/ui/level_objective.tscn" id="6_objective"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
@@ -38,13 +39,14 @@ shadow_enabled = true
 
 [node name="Enemies" type="Node3D" parent="."]
 
-[node name="EnemySpawnPoints" type="Node3D" parent="."]
-
 [node name="CameraRig" type="Node3D" parent="."]
 transform = Transform3D(0.7071068, 0, 0.7071068, 0, 1, 0, -0.7071068, 0, 0.7071068, 0, 0, 0)
 script = ExtResource("2_rig")
 
 [node name="RespawnCountdown" parent="." instance=ExtResource("5_countdown")]
+
+[node name="LevelObjective" parent="." node_paths=PackedStringArray("generators") instance=ExtResource("6_objective")]
+generators = NodePath("../Generators")
 
 [node name="PlayerSpawner" type="MultiplayerSpawner" parent="." node_paths=PackedStringArray("spawn_points", "camera_rig", "countdown")]
 spawn_path = NodePath("../Players")
@@ -56,7 +58,8 @@ countdown = NodePath("../RespawnCountdown")
 [node name="EnemySpawner" type="MultiplayerSpawner" parent="." node_paths=PackedStringArray("spawn_points")]
 spawn_path = NodePath("../Enemies")
 script = ExtResource("4_enemies")
-spawn_points = NodePath("../EnemySpawnPoints")
+spawn_points = NodePath("../Generators")
+slot_count = 4
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]
 transform = Transform3D(1, 0, 0, 0, 0.8164966, 0.5773503, 0, -0.5773503, 0.8164966, 0, 23.094, 32.660)
@@ -64,3 +67,5 @@ projection = 1
 size = 12.0
 near = 0.1
 far = 100.0
+
+[connection signal="completed" from="LevelObjective" to="EnemySpawner" method="clear_enemies"]

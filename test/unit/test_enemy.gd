@@ -200,9 +200,9 @@ func _u_wall() -> MapLayout:
 		for x in rows[y].length():
 			layout.tiles[y * layout.size.x + x] = int(rows[y][x] == ".")
 	var holders: Array[Node3D] = []
-	for i in 3:
+	for i in 2:
 		holders.append(add_child_autofree(Node3D.new()))
-	MapBuilder.build(layout, holders[0], holders[1], holders[2])
+	MapBuilder.build(layout, holders[0], holders[1])
 	return layout
 
 

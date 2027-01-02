@@ -6,6 +6,7 @@ const ENEMY_SCENE := preload("res://scenes/enemy/enemy.tscn")
 const CAT_SCENE := preload("res://scenes/player/cat.tscn")
 const GENERATOR_SCENE := preload("res://scenes/enemy/enemy_generator.tscn")
 const COUNTDOWN_SCENE := preload("res://scenes/ui/respawn_countdown.tscn")
+const OBJECTIVE_SCENE := preload("res://scenes/ui/level_objective.tscn")
 const PORT := 47813
 
 var _host: Node3D
@@ -94,6 +95,59 @@ func test_client_cannot_damage_or_overwrite_a_generator() -> void:
 
 	assert_eq([healths[0].current, healths[1].current], [150, 150])
 	assert_engine_error("_apply_health")
+
+
+## The objective and enemy production of a level with two generators, on both branches.
+func _add_objective(branch: Node3D) -> void:
+	var generators := Node3D.new()
+	generators.name = "Generators"
+	branch.add_child(generators)
+	for i in 2:
+		var generator: EnemyGenerator = GENERATOR_SCENE.instantiate()
+		generator.name = "Generator%d" % i
+		generator.position = Vector3(10 + 5 * i, 0, 0)
+		generators.add_child(generator)
+	var enemies := Node3D.new()
+	enemies.name = "Enemies"
+	branch.add_child(enemies)
+	var spawner := EnemySpawner.new()
+	spawner.name = "EnemySpawner"
+	spawner.spawn_points = generators
+	spawner.slot_count = 2
+	spawner.spawn_path = NodePath("../Enemies")
+	branch.add_child(spawner)
+	var objective: LevelObjective = OBJECTIVE_SCENE.instantiate()
+	objective.name = "LevelObjective"
+	objective.generators = generators
+	objective.completed.connect(spawner.clear_enemies)
+	branch.add_child(objective)
+
+
+## Counter text, whether victory shows and the number of enemies on `branch`.
+func _objective_state(branch: Node3D) -> Array:
+	return [
+		(branch.get_node("LevelObjective/Counter") as Label).text,
+		(branch.get_node("LevelObjective/Victory") as Label).visible,
+		branch.get_node("Enemies").get_child_count(),
+	]
+
+
+func test_client_sees_the_same_counter_and_victory_as_the_host() -> void:
+	_add_objective(_host)
+	_add_objective(_client)
+	(_host.get_node("EnemySpawner") as EnemySpawner)._on_all_players_ready()
+	await wait_seconds(0.3)
+	assert_eq(_objective_state(_client), ["Generators left: 2", false, 2])
+
+	(_host.get_node("Generators/Generator0") as EnemyGenerator).health.take_damage(150)
+	await wait_seconds(0.3)
+	assert_eq(_objective_state(_client), ["Generators left: 1", false, 2])
+
+	(_host.get_node("Generators/Generator1") as EnemyGenerator).health.take_damage(150)
+	await wait_seconds(0.3)
+
+	assert_eq(_objective_state(_host), ["Generators left: 0", true, 0])
+	assert_eq(_objective_state(_client), ["Generators left: 0", true, 0])
 
 
 ## Positive control: the link works, so the rejections below are not vacuous.
